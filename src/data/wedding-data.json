@@ -1,0 +1,204 @@
+{
+  "general": {
+    "siteTitle": "Thiệp Cưới Hoàng Nam & Thảo Vy - Minimalism Nâu",
+    "ogTitle": "Thiệp Cưới Hoàng Nam & Thảo Vy",
+    "ogDescription": "Trân trọng kính mời bạn đến chung vui trong ngày trọng đại của Hoàng Nam & Thảo Vy.",
+    "ogImage": "/assets/og-preview.webp",
+    "coverEyebrow": "The Wedding Of",
+    "coverDateDisplay": "3 tháng 01, 2026",
+    "coverInvitationLabel": "Thân Mời",
+    "coverButtonText": "Mở thiệp",
+    "defaultGuestPrefix": "Trân trọng kính mời",
+    "defaultGuestName": "Bạn & Gia đình",
+    "musicUrl": "/assets/audio/mot-doi.mp3",
+    "musicTitle": "Một Đời",
+    "ceremonyLayoutMode": "parallel",
+    "footerMessage": "Sự hiện diện của quý khách là niềm vinh hạnh của gia đình chúng tôi!",
+    "adminPin": "2026"
+  },
+  "couple": {
+    "groomShortName": "Hoàng Nam",
+    "groomFullName": "Nguyễn Hoàng Nam",
+    "groomRole": "TRƯỞNG NAM",
+    "brideShortName": "Thảo Vy",
+    "brideFullName": "Trần Thảo Vy",
+    "brideRole": "ÚT NỮ",
+    "heroPhotoUrl": "/assets/photos/photo-1.webp"
+  },
+  "families": {
+    "sectionTitle": "THÔNG TIN LỄ CƯỚI",
+    "groomParents": {
+      "title": "Ông Bà",
+      "father": "Nguyễn Quốc Hưng",
+      "mother": "Lê Thị Hồng",
+      "address": "Quận 1, TP. Hồ Chí Minh"
+    },
+    "brideParents": {
+      "title": "Ông Bà",
+      "father": "Trần Văn Thành",
+      "mother": "Phạm Thị Lan",
+      "address": "Quận 3, TP. Hồ Chí Minh"
+    },
+    "formalAnnouncementTop": "TRÂN TRỌNG BÁO TIN",
+    "formalAnnouncementSub": "LỄ THÀNH HÔN CỦA CON CHÚNG TÔI",
+    "formalCeremonyHeading": "LỄ THÀNH HÔN ĐƯỢC CỬ HÀNH TẠI",
+    "formalCeremonyPlace": "TƯ GIA",
+    "formalCeremonyTime": "09:00",
+    "formalCeremonyWeekday": "THỨ BẢY",
+    "formalCeremonyDay": "03",
+    "formalCeremonyMonth": "THÁNG 01",
+    "formalCeremonyYear": "2026",
+    "formalCeremonyLunar": "(Tức ngày 15 tháng 11 năm Ất Tỵ)"
+  },
+  "events": {
+    "groomParty": {
+      "id": "groom",
+      "badgeTitle": "Lễ Thành Hôn - Tổ chức tại Tư gia Nhà Trai",
+      "sectionHeading": "THÔNG TIN TIỆC CƯỚI",
+      "subHeading": "Tiệc cưới sẽ diễn ra vào lúc:",
+      "mainTime": "18:00",
+      "weekday": "THỨ BẢY",
+      "day": 3,
+      "month": 1,
+      "year": 2026,
+      "lunarDate": "(Tức ngày 15 tháng 11 năm Ất Tỵ)",
+      "welcomeTime": "17:30",
+      "partyTime": "18:00",
+      "venueName": "Tư gia Nhà Trai",
+      "address": "Số 839, đường Nguyễn Công Trứ, phường Cầu Ông Lãnh, Quận 1, TP. Hồ Chí Minh",
+      "calendarEventTitle": "Lễ Thành Hôn Hoàng Nam & Thảo Vy (Nhà Trai)"
+    },
+    "brideParty": {
+      "id": "bride",
+      "badgeTitle": "Lễ Vu Quy - Tổ chức tại Tư gia Nhà Gái",
+      "sectionHeading": "THÔNG TIN TIỆC CƯỚI",
+      "subHeading": "Tiệc cưới sẽ diễn ra vào lúc:",
+      "mainTime": "11:00",
+      "weekday": "THỨ SÁU",
+      "day": 2,
+      "month": 1,
+      "year": 2026,
+      "lunarDate": "(Tức ngày 14 tháng 11 năm Ất Tỵ)",
+      "welcomeTime": "10:30",
+      "partyTime": "11:00",
+      "venueName": "Tư gia Nhà Gái",
+      "address": "Số 09, ngõ 548, đường Lê Văn Sỹ, Phường 14, Quận 3, TP. Hồ Chí Minh",
+      "calendarEventTitle": "Lễ Vu Quy Hoàng Nam & Thảo Vy (Nhà Gái)"
+    }
+  },
+  "locations": {
+    "sectionTitle": "Địa điểm tổ chức",
+    "groom": {
+      "label": "Nhà Trai",
+      "venueSubtitle": "Tư gia Nhà Trai",
+      "address": "Số 839, đường Nguyễn Công Trứ, phường Cầu Ông Lãnh, Quận 1, TP. Hồ Chí Minh",
+      "googleMapsQuery": "839 Nguyễn Công Trứ, Quận 1, TP. Hồ Chí Minh",
+      "googleMapsDirectUrl": "https://www.google.com/maps/search/?api=1&query=839+Nguyen+Cong+Tru,+Quan+1,+TP.+Ho+Chi+Minh"
+    },
+    "bride": {
+      "label": "Nhà Gái",
+      "venueSubtitle": "Tư gia Nhà Gái",
+      "address": "Số 09, ngõ 548, đường Lê Văn Sỹ, Phường 14, Quận 3, TP. Hồ Chí Minh",
+      "googleMapsQuery": "548 Lê Văn Sỹ, Phường 14, Quận 3, TP. Hồ Chí Minh",
+      "googleMapsDirectUrl": "https://www.google.com/maps/search/?api=1&query=548+Le+Van+Sy,+Phuong+14,+Quan+3,+TP.+Ho+Chi+Minh"
+    }
+  },
+  "album": {
+    "sectionTitle": "ALBUM ẢNH",
+    "photos": [
+      { "id": "p1", "url": "/assets/photos/photo-1.webp", "caption": "Khoảnh khắc bên nhau 1", "aspectRatio": 0.707031 },
+      { "id": "p2", "url": "/assets/photos/photo-2.webp", "caption": "Khoảnh khắc bên nhau 2", "aspectRatio": 0.707031 },
+      { "id": "p3", "url": "/assets/photos/photo-3.webp", "caption": "Khoảnh khắc bên nhau 3", "aspectRatio": 1.2 },
+      { "id": "p4", "url": "/assets/photos/photo-4.webp", "caption": "Khoảnh khắc bên nhau 4", "aspectRatio": 0.707031 },
+      { "id": "p5", "url": "/assets/photos/photo-5.webp", "caption": "Khoảnh khắc bên nhau 5", "aspectRatio": 0.707031 },
+      { "id": "p6", "url": "/assets/photos/photo-6.webp", "caption": "Khoảnh khắc bên nhau 6", "aspectRatio": 0.707031 },
+      { "id": "p7", "url": "/assets/photos/photo-7.webp", "caption": "Khoảnh khắc bên nhau 7", "aspectRatio": 0.707031 },
+      { "id": "p8", "url": "/assets/photos/photo-8.webp", "caption": "Khoảnh khắc bên nhau 8", "aspectRatio": 0.707031 }
+    ]
+  },
+  "dressCode": {
+    "title": "DRESS CODE",
+    "subtitle": "Trang phục dự tiệc",
+    "colors": ["#001a08", "#e1bc7c", "#3b5d3b", "#f5e6c8"]
+  },
+  "schedule": {
+    "sectionTitle": "LỊCH TRÌNH NGÀY CƯỚI",
+    "milestones": [
+      { "id": "s1", "time": "17:00", "title": "Đón khách" },
+      { "id": "s2", "time": "18:00", "title": "Khai tiệc", "iconUrl": "/assets/theme/gate.webp" },
+      { "id": "s3", "time": "18:30", "title": "Nghi thức cưới", "iconUrl": "/assets/theme/cake.webp" },
+      { "id": "s4", "time": "19:00", "title": "Cắt bánh & nâng ly", "iconUrl": "/assets/theme/water.webp" },
+      { "id": "s5", "time": "20:30", "title": "Kết thúc tiệc" }
+    ]
+  },
+  "guestbook": {
+    "sectionTitle": "SỔ LƯU BÚT",
+    "initialWishes": [
+      {
+        "id": "w1",
+        "name": "Mỹ Linh",
+        "message": "Chúc hai bạn trăm năm hạnh phúc, mãi mãi ngọt ngào và đồng hành cùng nhau trên mọi chặng đường!",
+        "timestamp": "21:20:27 14/7/2026"
+      },
+      {
+        "id": "w2",
+        "name": "Trọng Nhân",
+        "message": "Chúc mừng ngày trọng đại của đôi bạn trẻ! Chúc gia đình nhỏ luôn tràn ngập tiếng cười và bình an.",
+        "timestamp": "21:20:27 14/7/2026"
+      },
+      {
+        "id": "w3",
+        "name": "Phương Vy",
+        "message": "Thiệp xinh quá! Chúc cô dâu Thảo Vy và chú rể Hoàng Nam hạnh phúc viên mãn nhé!",
+        "timestamp": "21:20:27 14/7/2026"
+      },
+      {
+        "id": "w4",
+        "name": "Hải Đăng",
+        "message": "Chúc hai bạn sớm có tin vui, sống với nhau tới đầu bạc răng long!",
+        "timestamp": "21:20:27 14/7/2026"
+      }
+    ]
+  },
+  "gifts": {
+    "sectionTitle": "HỘP QUÀ MỪNG",
+    "hintText": "Nhấn để mở",
+    "groom": {
+      "roleLabel": "Chú Rể",
+      "bankId": "VCB",
+      "bankName": "Vietcombank",
+      "accountNumber": "1023456789",
+      "accountHolder": "NGUYEN HOANG NAM",
+      "customQrUrl": ""
+    },
+    "bride": {
+      "roleLabel": "Cô Dâu",
+      "bankId": "TCB",
+      "bankName": "Techcombank",
+      "accountNumber": "9988776655",
+      "accountHolder": "TRAN THAO VY",
+      "customQrUrl": ""
+    }
+  },
+  "guests": [
+    {
+      "code": "a8f2",
+      "salutation": "Anh",
+      "name": "Nguyễn Minh Tuấn",
+      "companion": "& Người thương",
+      "side": "groom"
+    },
+    {
+      "code": "b4c7",
+      "salutation": "Chị",
+      "name": "Trần Lan Anh",
+      "side": "bride"
+    },
+    {
+      "code": "c9e1",
+      "salutation": "Bạn",
+      "name": "Lê Quốc Bảo",
+      "side": "both"
+    }
+  ]
+}
