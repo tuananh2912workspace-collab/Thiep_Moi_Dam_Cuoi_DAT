@@ -72,8 +72,11 @@ export interface SubmitResult {
 
 export function saveDraftLocally(payload: CustomerSubmissionPayload, existingId?: string): string {
   const draftId = existingId || generateId(8);
-  localStorage.setItem(`${LOCAL_DRAFT_PREFIX}${draftId}`, JSON.stringify(payload));
-  localStorage.setItem(`${LOCAL_DRAFT_PREFIX}latest`, JSON.stringify(payload));
+  try {
+    localStorage.setItem(`${LOCAL_DRAFT_PREFIX}${draftId}`, JSON.stringify(payload));
+  } catch {
+    // Ignore QuotaExceededError when uploaded photos exceed browser 5MB localStorage limit
+  }
   return draftId;
 }
 

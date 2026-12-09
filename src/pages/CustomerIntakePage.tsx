@@ -142,6 +142,13 @@ export const CustomerIntakePage: React.FC = () => {
       const result = await submitCustomerSubmission(form, data, draftId);
       setDraftId(result.draftId);
       setSubmitResult(result);
+    } catch (err) {
+      setErrors({
+        submit:
+          err instanceof Error
+            ? `Có lỗi khi tạo link: ${err.message}`
+            : 'Có lỗi xảy ra khi tạo link, vui lòng thử lại.',
+      });
     } finally {
       setSubmitting(false);
     }
