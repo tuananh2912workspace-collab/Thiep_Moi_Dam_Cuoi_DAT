@@ -14,7 +14,15 @@ export interface CustomerSubmissionPayload {
   couple: WeddingData['couple'];
   families: Pick<
     WeddingData['families'],
-    'groomParents' | 'brideParents' | 'formalCeremonyTime' | 'formalCeremonyWeekday' | 'formalCeremonyDay' | 'formalCeremonyMonth' | 'formalCeremonyYear' | 'formalCeremonyLunar'
+    | 'groomParents'
+    | 'brideParents'
+    | 'formalCeremonyPlace'
+    | 'formalCeremonyTime'
+    | 'formalCeremonyWeekday'
+    | 'formalCeremonyDay'
+    | 'formalCeremonyMonth'
+    | 'formalCeremonyYear'
+    | 'formalCeremonyLunar'
   >;
   events: WeddingData['events'];
   locations: WeddingData['locations'];
@@ -70,6 +78,7 @@ export function extractCustomerPayload(data: WeddingData): CustomerSubmissionPay
     families: {
       groomParents: { ...data.families.groomParents },
       brideParents: { ...data.families.brideParents },
+      formalCeremonyPlace: data.families.formalCeremonyPlace,
       formalCeremonyTime: data.families.formalCeremonyTime,
       formalCeremonyWeekday: data.families.formalCeremonyWeekday,
       formalCeremonyDay: data.families.formalCeremonyDay,
@@ -167,6 +176,7 @@ export function mergeCustomerPayloadIntoWeddingData(
         mother: sanitizeText(p.families?.brideParents?.mother, base.families.brideParents.mother, 80),
         address: sanitizeText(p.families?.brideParents?.address, base.families.brideParents.address, 150),
       },
+      formalCeremonyPlace: sanitizeText(p.families?.formalCeremonyPlace, base.families.formalCeremonyPlace, 80),
       formalCeremonyTime: sanitizeText(p.families?.formalCeremonyTime, base.families.formalCeremonyTime, 20),
       formalCeremonyWeekday: sanitizeText(p.families?.formalCeremonyWeekday, base.families.formalCeremonyWeekday, 30),
       formalCeremonyDay: sanitizeText(p.families?.formalCeremonyDay, base.families.formalCeremonyDay, 10),

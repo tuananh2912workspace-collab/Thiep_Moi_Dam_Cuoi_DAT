@@ -133,32 +133,7 @@
   },
   "guestbook": {
     "sectionTitle": "SỔ LƯU BÚT",
-    "initialWishes": [
-      {
-        "id": "w1",
-        "name": "Mỹ Linh",
-        "message": "Chúc hai bạn trăm năm hạnh phúc, mãi mãi ngọt ngào và đồng hành cùng nhau trên mọi chặng đường!",
-        "timestamp": "21:20:27 14/7/2026"
-      },
-      {
-        "id": "w2",
-        "name": "Trọng Nhân",
-        "message": "Chúc mừng ngày trọng đại của đôi bạn trẻ! Chúc gia đình nhỏ luôn tràn ngập tiếng cười và bình an.",
-        "timestamp": "21:20:27 14/7/2026"
-      },
-      {
-        "id": "w3",
-        "name": "Phương Vy",
-        "message": "Thiệp xinh quá! Chúc cô dâu Thảo Vy và chú rể Hoàng Nam hạnh phúc viên mãn nhé!",
-        "timestamp": "21:20:27 14/7/2026"
-      },
-      {
-        "id": "w4",
-        "name": "Hải Đăng",
-        "message": "Chúc hai bạn sớm có tin vui, sống với nhau tới đầu bạc răng long!",
-        "timestamp": "21:20:27 14/7/2026"
-      }
-    ]
+    "initialWishes": []
   },
   "gifts": {
     "sectionTitle": "HỘP QUÀ MỪNG",

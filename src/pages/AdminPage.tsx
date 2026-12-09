@@ -65,6 +65,7 @@ export const AdminPage: React.FC = () => {
     exportDataAsJson,
     exportDataAsCsv,
     deleteWish,
+    clearAllWishes,
     deleteRsvp,
   } = useWeddingData();
 
@@ -81,6 +82,7 @@ export const AdminPage: React.FC = () => {
   const [draft, setDraft] = useState<WeddingData>(() => JSON.parse(JSON.stringify(data)));
   const [activeTab, setActiveTab] = useState<AdminTab>('general');
   const [dirty, setDirty] = useState(false);
+  const [saving, setSaving] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [importBanner, setImportBanner] = useState<{
     type: 'success' | 'error';
@@ -184,16 +186,28 @@ export const AdminPage: React.FC = () => {
   };
 
   const handleSave = async () => {
-    const res = await updateData(draft, activePin);
-    setDirty(false);
-    if (res.ok) {
-      showToast(
-        isCloudStorageConfigured()
-          ? 'Đã lưu thay đổi và đồng bộ lên Supabase Cloud!'
-          : 'Đã lưu thay đổi và cập nhật lên thiệp cưới!'
-      );
-    } else {
-      alert(`Đã lưu trên máy, nhưng đồng bộ Cloud gặp lỗi: ${res.error}`);
+    setSaving(true);
+    try {
+      const payloadToSave: WeddingData = {
+        ...draft,
+        guestbook: {
+          ...draft.guestbook,
+          initialWishes: [],
+        },
+      };
+      const res = await updateData(payloadToSave, activePin);
+      if (res.ok) {
+        setDirty(false);
+        showToast(
+          isCloudStorageConfigured()
+            ? 'Đã lưu & xuất bản ngay lên Supabase Cloud!'
+            : 'Đã lưu thay đổi và cập nhật lên thiệp cưới!'
+        );
+      } else {
+        alert(`Chưa thể upload lên Cloud: ${res.error}`);
+      }
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -768,13 +782,14 @@ export const AdminPage: React.FC = () => {
 
             <button
               type="button"
+              disabled={saving}
               onClick={handleSave}
-              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow transition ${
+              className={`inline-flex items-center gap-1.5 rounded-xl px-4 py-2 text-xs font-semibold text-white shadow transition disabled:opacity-60 ${
                 dirty ? 'bg-emerald-700 hover:bg-emerald-800' : 'bg-[#7c6a60] hover:bg-[#695950]'
               }`}
             >
               <Save className="h-3.5 w-3.5" />
-              {dirty ? 'Lưu thay đổi *' : 'Lưu thay đổi'}
+              {saving ? 'Đang lưu Cloud...' : dirty ? 'Lưu thay đổi *' : 'Lưu thay đổi'}
             </button>
 
             <button
@@ -1104,28 +1119,116 @@ export const AdminPage: React.FC = () => {
               </div>
             </div>
 
-            {/* Dress Code */}
+            {/* Formal Ceremony Time & Date (Thông tin nghi thức đầu thiệp - Ảnh 1) */}
             <div className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
-              <h3 className="font-eb text-xl font-bold text-[#7c6a60] mb-4">Dress Code</h3>
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {draft.dressCode.colors.map((color, idx) => (
-                  <div key={idx} className="flex items-center gap-2 rounded-xl bg-white p-2.5 border border-[#7c6a60]/20">
-                    <input
-                      type="color"
-                      value={color}
-                      onChange={(e) => {
-                        const nextColors = [...draft.dressCode.colors];
-                        nextColors[idx] = e.target.value;
-                        updateDraft((p) => ({
-                          ...p,
-                          dressCode: { ...p.dressCode, colors: nextColors },
-                        }));
-                      }}
-                      className="h-8 w-8 cursor-pointer rounded border-0 bg-transparent"
-                    />
-                    <span className="text-xs font-mono text-[#7c6a60]">{color}</span>
-                  </div>
-                ))}
+              <h3 className="font-eb text-xl font-bold text-[#7c6a60] mb-4">
+                Thông tin Nghi thức Lễ cưới (Phần báo tin đầu thiệp)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+                <div>
+                  <FieldLabel>Tiêu đề nghi thức</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyHeading}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyHeading: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Nơi cử hành (VD: TƯ GIA)</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyPlace}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyPlace: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Giờ cử hành lễ</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyTime}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyTime: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Thứ (VD: THỨ BẢY)</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyWeekday}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyWeekday: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Ngày (VD: 03)</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyDay}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyDay: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Tháng (VD: THÁNG 01)</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyMonth}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyMonth: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Năm</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyYear}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyYear: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <FieldLabel>Ngày Âm lịch</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={draft.families.formalCeremonyLunar}
+                    onChange={(e) =>
+                      updateDraft((p) => ({
+                        ...p,
+                        families: { ...p.families, formalCeremonyLunar: e.target.value },
+                      }))
+                    }
+                  />
+                </div>
               </div>
             </div>
 
@@ -1454,9 +1557,25 @@ export const AdminPage: React.FC = () => {
 
             {/* Wishes Management */}
             <div className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
-              <h3 className="font-eb text-xl font-bold text-[#7c6a60] mb-3">
-                Sổ lưu bút ({wishes.length} lời chúc)
-              </h3>
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
+                <h3 className="font-eb text-xl font-bold text-[#7c6a60]">
+                  Sổ lưu bút ({wishes.length} lời chúc)
+                </h3>
+                {wishes.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      if (window.confirm(`Xóa toàn bộ ${wishes.length} lời chúc hiện tại trên cả máy và Cloud?`)) {
+                        await clearAllWishes(activePin);
+                        showToast('Đã xóa toàn bộ lời chúc!');
+                      }
+                    }}
+                    className="rounded-xl border border-rose-300 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50"
+                  >
+                    Xóa toàn bộ lời chúc
+                  </button>
+                )}
+              </div>
               <div className="space-y-2 max-h-80 overflow-y-auto">
                 {wishes.map((w) => (
                   <div

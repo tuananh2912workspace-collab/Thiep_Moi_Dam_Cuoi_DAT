@@ -18,6 +18,12 @@ const STORAGE_KEY_DATA = 'thiep_cuoi_master_data_v1';
 const STORAGE_KEY_WISHES = 'thiep_cuoi_guestbook_wishes_v1';
 const STORAGE_KEY_RSVP = 'thiep_cuoi_rsvp_records_v1';
 
+declare global {
+  interface Window {
+    __INITIAL_WEDDING_DATA__?: Partial<WeddingData>;
+  }
+}
+
 export const defaultWeddingData = defaultDataJson as WeddingData;
 
 export function buildRsvpGuestKey(name: string, guestCode?: string): string {
@@ -47,6 +53,7 @@ interface WeddingDataContextValue {
   exportDataAsCsv: () => void;
   addWish: (name: string, message: string) => void;
   deleteWish: (id: string, pinForCloud?: string) => void;
+  clearAllWishes: (pinForCloud?: string) => Promise<void>;
   findExistingRsvp: (name: string, guestCode?: string) => RsvpRecord | undefined;
   addRsvp: (record: {
     name: string;
@@ -113,7 +120,12 @@ function deepMergeWeddingData(base: WeddingData, partial: Partial<WeddingData>):
 }
 
 export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+  const prehydrated = typeof window !== 'undefined' ? window.__INITIAL_WEDDING_DATA__ : undefined;
+
   const [data, setData] = useState<WeddingData>(() => {
+    if (prehydrated) {
+      return deepMergeWeddingData(defaultWeddingData, prehydrated);
+    }
     try {
       const saved = localStorage.getItem(STORAGE_KEY_DATA);
       if (saved) {
@@ -145,8 +157,10 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return [];
   });
 
-  const [cloudLoaded, setCloudLoaded] = useState(!isCloudStorageConfigured());
-  const [cloudConfigExists, setCloudConfigExists] = useState(false);
+  const [cloudLoaded, setCloudLoaded] = useState(
+    !isCloudStorageConfigured() || Boolean(prehydrated)
+  );
+  const [cloudConfigExists, setCloudConfigExists] = useState(Boolean(prehydrated));
   const [cloudSyncMessage, setCloudSyncMessage] = useState<string | null>(null);
 
   const refreshRsvpAndWishes = async () => {
@@ -155,21 +169,17 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       fetchRsvpListFromCloud(),
       fetchWishesFromCloud(),
     ]);
-    if (cloudRsvps.length > 0) {
-      setRsvpList(cloudRsvps);
-      try {
-        localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(cloudRsvps));
-      } catch {
-        // ignore
-      }
+    setRsvpList(cloudRsvps);
+    try {
+      localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(cloudRsvps));
+    } catch {
+      // ignore
     }
-    if (cloudWishes.length > 0) {
-      setWishes(cloudWishes);
-      try {
-        localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(cloudWishes));
-      } catch {
-        // ignore
-      }
+    setWishes(cloudWishes);
+    try {
+      localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(cloudWishes));
+    } catch {
+      // ignore
     }
   };
 
@@ -203,22 +213,19 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
           setCloudConfigExists(false);
         }
 
-        if (cloudRsvps.length > 0) {
-          setRsvpList(cloudRsvps);
-          try {
-            localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(cloudRsvps));
-          } catch {
-            // ignore
-          }
+        setRsvpList(cloudRsvps);
+        try {
+          localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(cloudRsvps));
+        } catch {
+          // ignore
         }
 
-        if (cloudWishes.length > 0) {
-          setWishes(cloudWishes);
-          try {
-            localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(cloudWishes));
-          } catch {
-            // ignore
-          }
+        // Always reflect exact Cloud wishes list (even when 0 rows) so deleted wishes never resurrect
+        setWishes(cloudWishes);
+        try {
+          localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(cloudWishes));
+        } catch {
+          // ignore
         }
       } finally {
         if (!cancelled) setCloudLoaded(true);
@@ -448,6 +455,19 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     }
   };
 
+  const clearAllWishes = async (pinForCloud?: string) => {
+    const prevWishes = [...wishes];
+    setWishes([]);
+    try {
+      localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify([]));
+    } catch {
+      // ignore
+    }
+    if (isCloudStorageConfigured() && pinForCloud) {
+      await Promise.all(prevWishes.map((w) => deleteWishFromCloud(pinForCloud, w.id)));
+    }
+  };
+
   const findExistingRsvp = (name: string, guestCode?: string): RsvpRecord | undefined => {
     const key = buildRsvpGuestKey(name, guestCode);
     const byKey = rsvpList.find((r) => r.guestKey === key);
@@ -554,6 +574,7 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
         exportDataAsCsv,
         addWish,
         deleteWish,
+        clearAllWishes,
         findExistingRsvp,
         addRsvp,
         deleteRsvp,

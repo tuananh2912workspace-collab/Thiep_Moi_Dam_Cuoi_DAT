@@ -99,8 +99,12 @@ export default async function handler(request: Request, context: EdgeContext): P
     const safeImage = escapeAttr(ogImage);
     const safeUrl = escapeAttr(url.toString());
 
+    const safeJsonForScript = JSON.stringify(payload).replace(/</g, '\\u003c');
+    const prehydrateScript = `<script>window.__INITIAL_WEDDING_DATA__=${safeJsonForScript};</script>`;
+
     html = html
       .replace(/<title>[\s\S]*?<\/title>/i, `<title>${safeTitle}</title>`)
+      .replace(/<\/head>/i, `${prehydrateScript}\n  </head>`)
       .replace(
         /<meta\s+name="description"\s+content="[^"]*"\s*\/?>/i,
         `<meta name="description" content="${safeDesc}" />`

@@ -558,6 +558,106 @@ export const CustomerIntakePage: React.FC = () => {
                     </div>
                   </div>
                 </div>
+
+                {/* Formal Ceremony Time & Date (Thiệp báo tin đầu trang) */}
+                <div className="rounded-xl bg-[#fff7f3] p-4 border border-[#7c6a60]/15 space-y-3">
+                  <h3 className="font-eb text-lg font-bold text-[#7c6a60]">
+                    Thời gian &amp; Ngày Nghi thức Lễ Thành Hôn (Phần báo tin đầu thiệp)
+                  </h3>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <div>
+                      <Label>Địa điểm cử hành (VD: TƯ GIA)</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyPlace || 'TƯ GIA'}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyPlace: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Giờ cử hành lễ</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyTime}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyTime: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Thứ</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyWeekday}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyWeekday: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Ngày (VD: 03)</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyDay}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyDay: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Tháng (VD: THÁNG 01)</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyMonth}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyMonth: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div>
+                      <Label>Năm</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyYear}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyYear: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                    <div className="col-span-2 sm:col-span-3">
+                      <Label>Ngày Âm lịch</Label>
+                      <input
+                        className={inputClass}
+                        value={form.families.formalCeremonyLunar}
+                        onChange={(e) =>
+                          setForm((p) => ({
+                            ...p,
+                            families: { ...p.families, formalCeremonyLunar: e.target.value },
+                          }))
+                        }
+                      />
+                    </div>
+                  </div>
+                </div>
               </div>
             )}
 

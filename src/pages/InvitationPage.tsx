@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AlbumCarouselSection } from '../components/AlbumCarouselSection';
 import { CoverSplash } from '../components/CoverSplash';
-import { DressCodeSection } from '../components/DressCodeSection';
 import { FamiliesCeremonySection } from '../components/FamiliesCeremonySection';
 import { GiftEnvelopeSection } from '../components/GiftEnvelopeSection';
 import { GuestbookSection } from '../components/GuestbookSection';
@@ -18,7 +17,7 @@ import { mergeCustomerPayloadIntoWeddingData } from '../lib/importExportCodec';
 import { LocationItem } from '../types/wedding';
 
 export const InvitationPage: React.FC = () => {
-  const { data: liveData, wishes, addWish } = useWeddingData();
+  const { data: liveData, wishes, cloudLoaded, addWish } = useWeddingData();
   const [searchParams] = useSearchParams();
   const previewDraftId = searchParams.get('previewDraft');
   const guestCodeParam = searchParams.get('k')?.trim().toLowerCase() || '';
@@ -82,6 +81,24 @@ export const InvitationPage: React.FC = () => {
     setRsvpOpen(true);
   };
 
+  if (!cloudLoaded && !previewDraftId) {
+    return (
+      <div
+        className="fixed inset-0 z-50 flex flex-col items-center justify-center"
+        style={{ background: 'linear-gradient(to bottom right, #f3e6da, #e8d5c4, #dcc6b2)' }}
+      >
+        <div
+          className="animate-pulse flex h-14 w-14 items-center justify-center rounded-full shadow-lg"
+          style={{ background: 'radial-gradient(circle at 30% 30%, #7c6a60, rgb(94, 76, 66))' }}
+        >
+          <svg viewBox="0 0 24 24" className="h-7 w-7 text-white" fill="currentColor">
+            <path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z" />
+          </svg>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="flex w-full justify-center overflow-x-clip bg-white">
       {previewDraftId && (
@@ -130,10 +147,7 @@ export const InvitationPage: React.FC = () => {
         {/* 5. Địa điểm tổ chức mới (Bố cục vòm Ảnh 2 + Modal Google Maps) */}
         <LocationSection data={data} onSelectLocation={setActiveLocation} />
 
-        {/* 6. Dress Code */}
-        <DressCodeSection dressCode={data.dressCode} />
-
-        {/* 7. Lịch trình ngày cưới */}
+        {/* 6. Lịch trình ngày cưới */}
         <ScheduleSection title={data.schedule.sectionTitle} milestones={data.schedule.milestones} />
 
         {/* 8. Sổ lưu bút */}
