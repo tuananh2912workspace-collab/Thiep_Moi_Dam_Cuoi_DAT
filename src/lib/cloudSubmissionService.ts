@@ -24,6 +24,19 @@ function generateId(len = 8): string {
   return Array.from(arr, (n) => chars[n % chars.length]).join('');
 }
 
+function buildSupabaseHeaders(extra: Record<string, string> = {}): Record<string, string> {
+  const headers: Record<string, string> = {
+    apikey: SUPABASE_ANON_KEY,
+    ...extra,
+  };
+  // Legacy JWT anon keys (eyJ...) also use Authorization: Bearer;
+  // new sb_publishable_... keys are not JWTs and must not be sent as Bearer tokens.
+  if (SUPABASE_ANON_KEY.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${SUPABASE_ANON_KEY}`;
+  }
+  return headers;
+}
+
 async function uploadDataUrlToSupabaseStorage(
   submissionId: string,
   fileName: string,
@@ -33,12 +46,10 @@ async function uploadDataUrlToSupabaseStorage(
   const path = `${submissionId}/${fileName}`;
   const res = await fetch(`${SUPABASE_URL}/storage/v1/object/wedding-photos/${path}`, {
     method: 'POST',
-    headers: {
-      apikey: SUPABASE_ANON_KEY,
-      Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+    headers: buildSupabaseHeaders({
       'Content-Type': blob.type || 'image/webp',
       'x-upsert': 'true',
-    },
+    }),
     body: blob,
   });
 
@@ -129,12 +140,10 @@ export async function submitCustomerSubmission(
 
       const res = await fetch(`${SUPABASE_URL}/rest/v1/wedding_submissions`, {
         method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        headers: buildSupabaseHeaders({
           'Content-Type': 'application/json',
           Prefer: 'return=minimal',
-        },
+        }),
         body: JSON.stringify({
           id: submissionId,
           secret_token: secretToken,
@@ -214,11 +223,9 @@ export async function resolveAdminImportPayload(params: {
     try {
       const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_wedding_submission`, {
         method: 'POST',
-        headers: {
-          apikey: SUPABASE_ANON_KEY,
-          Authorization: `Bearer ${SUPABASE_ANON_KEY}`,
+        headers: buildSupabaseHeaders({
           'Content-Type': 'application/json',
-        },
+        }),
         body: JSON.stringify({
           p_id: params.importId,
           p_token: params.token,

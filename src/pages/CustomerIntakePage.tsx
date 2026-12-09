@@ -230,6 +230,9 @@ export const CustomerIntakePage: React.FC = () => {
                   </span>
                 </div>
                 <p className="leading-relaxed">
+                  {submitResult.cloudError
+                    ? `Lỗi kết nối Cloud: ${submitResult.cloudError}. `
+                    : ''}
                   Vì chưa cấu hình Supabase Cloud nên ảnh tải từ thiết bị không thể nhét trực tiếp vào URL gửi qua Zalo.
                   Link hồ sơ <code>?draftId=...</code> hoạt động đầy đủ ảnh trên cùng trình duyệt này; nếu gửi qua máy khác bạn có thể dùng <strong>Link chỉ chứa chữ</strong> bên dưới (và gửi ảnh qua Zalo) hoặc tải file sao lưu JSON.
                 </p>
