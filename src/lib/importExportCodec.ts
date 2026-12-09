@@ -89,6 +89,8 @@ export function extractCustomerPayload(data: WeddingData): CustomerSubmissionPay
     events: {
       groomParty: { ...data.events.groomParty },
       brideParty: { ...data.events.brideParty },
+      eveningGroomParty: { ...data.events.eveningGroomParty },
+      eveningBrideParty: { ...data.events.eveningBrideParty },
     },
     locations: {
       sectionTitle: data.locations.sectionTitle,
@@ -133,7 +135,7 @@ export function mergeCustomerPayloadIntoWeddingData(
 
   const sanitizedPhotos = Array.isArray(p.album?.photos)
     ? p.album!.photos
-        .slice(0, 20)
+        .slice(0, 100)
         .map((item, idx) => ({
           id: sanitizeText(item.id, `p_${idx + 1}`, 40),
           url: sanitizeUrl(item.url, base.album.photos[0]?.url || '/assets/photos/photo-1.webp'),
@@ -199,6 +201,36 @@ export function mergeCustomerPayloadIntoWeddingData(
         badgeTitle: sanitizeText(p.events.brideParty?.badgeTitle, base.events.brideParty.badgeTitle, 140),
         address: sanitizeText(p.events.brideParty?.address, base.events.brideParty.address, 250),
       },
+      eveningGroomParty: {
+        ...base.events.eveningGroomParty,
+        ...(p.events.eveningGroomParty || {}),
+        id: 'groom',
+        badgeTitle: sanitizeText(
+          p.events.eveningGroomParty?.badgeTitle,
+          base.events.eveningGroomParty.badgeTitle,
+          140
+        ),
+        address: sanitizeText(
+          p.events.eveningGroomParty?.address || p.events.groomParty?.address,
+          base.events.eveningGroomParty.address,
+          250
+        ),
+      },
+      eveningBrideParty: {
+        ...base.events.eveningBrideParty,
+        ...(p.events.eveningBrideParty || {}),
+        id: 'bride',
+        badgeTitle: sanitizeText(
+          p.events.eveningBrideParty?.badgeTitle,
+          base.events.eveningBrideParty.badgeTitle,
+          140
+        ),
+        address: sanitizeText(
+          p.events.eveningBrideParty?.address || p.events.brideParty?.address,
+          base.events.eveningBrideParty.address,
+          250
+        ),
+      },
     },
     locations: {
       sectionTitle: sanitizeText(p.locations.sectionTitle, base.locations.sectionTitle, 80),
@@ -258,6 +290,7 @@ export function mergeCustomerPayloadIntoWeddingData(
             name: sanitizeText(g.name, 'Quý Khách', 100),
             companion: typeof g.companion === 'string' ? g.companion.trim().slice(0, 60) : '',
             side: g.side === 'groom' || g.side === 'bride' || g.side === 'both' ? g.side : 'both',
+            session: g.session === 'evening' ? 'evening' : 'morning',
           }))
       : base.guests,
   };

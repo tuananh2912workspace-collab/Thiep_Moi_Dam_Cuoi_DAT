@@ -1,4 +1,4 @@
-import { GuestInviteItem } from '../types/wedding';
+import { GuestInviteItem, PartySession } from '../types/wedding';
 
 const CODE_CHARS = 'abcdefghjkmnpqrstuvwxyz23456789';
 
@@ -33,6 +33,18 @@ function sideToVietnameseLabel(side: 'groom' | 'bride' | 'both'): string {
   return 'Cả hai bên';
 }
 
+function normalizeSession(raw: unknown): PartySession {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s.includes('tối') || s.includes('toi') || s === 'evening' || s.includes('chieu toi')) {
+    return 'evening';
+  }
+  return 'morning';
+}
+
+function sessionToVietnameseLabel(session?: PartySession): string {
+  return session === 'evening' ? 'Mời Tối' : 'Mời Sáng';
+}
+
 export async function downloadGuestTemplateExcel(): Promise<void> {
   const XLSX = await import('xlsx');
 
@@ -42,6 +54,7 @@ export async function downloadGuestTemplateExcel(): Promise<void> {
       'Tên khách mời': 'Nguyễn Minh Tuấn',
       'Đi kèm': '& Người thương',
       'Khách bên': 'Nhà Trai',
+      'Phiên mời': 'Mời Sáng',
       'Mã link (để trống tự tạo)': '',
     },
     {
@@ -49,6 +62,7 @@ export async function downloadGuestTemplateExcel(): Promise<void> {
       'Tên khách mời': 'Trần Lan Anh',
       'Đi kèm': '& Gia đình',
       'Khách bên': 'Nhà Gái',
+      'Phiên mời': 'Mời Tối',
       'Mã link (để trống tự tạo)': '',
     },
     {
@@ -56,6 +70,7 @@ export async function downloadGuestTemplateExcel(): Promise<void> {
       'Tên khách mời': 'Lê Quốc Bảo',
       'Đi kèm': '',
       'Khách bên': 'Cả hai bên',
+      'Phiên mời': 'Mời Sáng',
       'Mã link (để trống tự tạo)': '',
     },
   ];
@@ -65,12 +80,13 @@ export async function downloadGuestTemplateExcel(): Promise<void> {
     { 'Cột': 'Tên khách mời', 'Giải thích': 'Bắt buộc. Tên hiển thị nổi bật trên thiệp và tự điền vào form xác nhận tham dự.' },
     { 'Cột': 'Đi kèm', 'Giải thích': 'Tùy chọn. VD: & Người thương, & Gia đình, cùng Gia đình... (để trống nếu chỉ mời 1 người).' },
     { 'Cột': 'Khách bên', 'Giải thích': 'Điền: Nhà Trai, Nhà Gái, hoặc Cả hai bên (mặc định: Cả hai bên).' },
+    { 'Cột': 'Phiên mời', 'Giải thích': 'Điền: Mời Sáng hoặc Mời Tối (mặc định: Mời Sáng). Thiệp của khách sẽ chỉ hiển thị tiệc Sáng hoặc Tối tương ứng.' },
     { 'Cột': 'Mã link (để trống tự tạo)', 'Giải thích': 'Để trống hệ thống tự sinh mã ngắn 4 ký tự không trùng (VD: a8f2).' },
   ];
 
   const wb = XLSX.utils.book_new();
   const wsData = XLSX.utils.json_to_sheet(sampleRows);
-  wsData['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 26 }];
+  wsData['!cols'] = [{ wch: 16 }, { wch: 28 }, { wch: 20 }, { wch: 18 }, { wch: 16 }, { wch: 26 }];
   XLSX.utils.book_append_sheet(wb, wsData, 'DanhSachKhach');
 
   const wsGuide = XLSX.utils.json_to_sheet(guideRows);
@@ -96,13 +112,14 @@ export async function parseGuestsFromExcelFile(
 
   for (const row of rows) {
     const keys = Object.keys(row);
-    const findVal = (patterns: string[], fallbackIdx: number): string => {
+    const findVal = (patterns: string[], fallbackIdx: number = -1): string => {
       for (const k of keys) {
         const lk = k.toLowerCase().trim();
         if (patterns.some((p) => lk.includes(p))) {
           return String(row[k] ?? '').trim();
         }
       }
+      if (fallbackIdx < 0) return '';
       const fallbackKey = keys[fallbackIdx];
       return fallbackKey ? String(row[fallbackKey] ?? '').trim() : '';
     };
@@ -111,7 +128,8 @@ export async function parseGuestsFromExcelFile(
     const name = findVal(['tên', 'ten', 'khách', 'khach', 'name', 'họ'], 1);
     const companion = findVal(['đi kèm', 'di kem', 'bổ sung', 'bo sung', 'companion'], 2);
     const sideRaw = findVal(['bên', 'ben', 'side', 'nhà'], 3);
-    const rawCode = findVal(['mã', 'ma', 'code'], 4)
+    const sessionRaw = findVal(['phiên', 'phien', 'buổi', 'buoi', 'session', 'ca mời'], -1);
+    const rawCode = findVal(['mã', 'ma', 'code'], keys.length >= 6 ? 5 : 4)
       .toLowerCase()
       .replace(/[^a-z0-9_-]/g, '');
 
@@ -130,6 +148,7 @@ export async function parseGuestsFromExcelFile(
       name,
       companion,
       side: normalizeSide(sideRaw),
+      session: normalizeSession(sessionRaw),
     });
   }
 
@@ -156,9 +175,17 @@ export function parseGuestsFromPastedText(
 
     let salutation = '';
     let name = '';
+    let companion = '';
     let sideRaw = '';
+    let sessionRaw = '';
 
-    if (cols.length >= 2 && cols[1]) {
+    if (cols.length >= 4) {
+      salutation = cols[0];
+      name = cols[1];
+      companion = cols[2] || '';
+      sideRaw = cols[3] || '';
+      sessionRaw = cols[4] || '';
+    } else if (cols.length >= 2 && cols[1]) {
       salutation = cols[0];
       name = cols[1];
       sideRaw = cols[2] || '';
@@ -180,7 +207,9 @@ export function parseGuestsFromPastedText(
       code,
       salutation,
       name,
+      companion,
       side: normalizeSide(sideRaw),
+      session: normalizeSession(sessionRaw),
     });
   }
   return parsed;
@@ -219,6 +248,7 @@ export async function exportGuestsWithLinksExcel(
       'Tên khách mời': g.name,
       'Đi kèm': g.companion || '',
       'Khách bên': sideToVietnameseLabel(g.side),
+      'Phiên mời': sessionToVietnameseLabel(g.session),
       'Link thiệp riêng': link,
       'Tin nhắn mẫu gửi Zalo': buildGuestZaloMessage(g, link, coupleShortTitle),
     };
@@ -232,6 +262,8 @@ export async function exportGuestsWithLinksExcel(
     { wch: 14 },
     { wch: 26 },
     { wch: 16 },
+    { wch: 14 },
+    { wch: 14 },
     { wch: 36 },
     { wch: 70 },
   ];

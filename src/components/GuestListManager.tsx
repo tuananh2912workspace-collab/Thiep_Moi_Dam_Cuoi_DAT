@@ -20,7 +20,7 @@ import {
   parseGuestsFromExcelFile,
   parseGuestsFromPastedText,
 } from '../lib/guestExcelUtils';
-import { GuestInviteItem } from '../types/wedding';
+import { GuestInviteItem, PartySession } from '../types/wedding';
 
 interface GuestListManagerProps {
   guests: GuestInviteItem[];
@@ -50,6 +50,7 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
   const [newName, setNewName] = useState('');
   const [newCompanion, setNewCompanion] = useState('');
   const [newSide, setNewSide] = useState<'groom' | 'bride' | 'both'>('both');
+  const [newSession, setNewSession] = useState<PartySession>('morning');
 
   const showNotice = (msg: string) => {
     setNotice(msg);
@@ -101,6 +102,7 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
         name: newName.trim(),
         companion: newCompanion.trim(),
         side: newSide,
+        session: newSession,
       },
       ...guests,
     ]);
@@ -211,13 +213,13 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
         {showPasteBox && (
           <div className="rounded-xl border border-[#7c6a60]/25 bg-white p-3 space-y-2">
             <p className="text-xs text-[#918077]">
-              Copy các dòng từ Excel (theo thứ tự cột: <strong>Xưng hô | Tên khách mời | Khách bên</strong> hoặc chỉ cột <strong>Tên khách mời</strong>) rồi dán vào đây:
+              Copy các dòng từ Excel (theo thứ tự cột: <strong>Xưng hô | Tên khách mời | Đi kèm | Khách bên | Phiên mời</strong> hoặc chỉ cột <strong>Tên khách mời</strong>) rồi dán vào đây:
             </p>
             <textarea
               rows={5}
               value={pasteText}
               onChange={(e) => setPasteText(e.target.value)}
-              placeholder={"Anh\tNguyễn Minh Tuấn\tNhà Trai\nChị\tTrần Lan Anh\tNhà Gái"}
+              placeholder={"Anh\tNguyễn Minh Tuấn\t& Người thương\tNhà Trai\tMời Sáng\nChị\tTrần Lan Anh\t& Gia đình\tNhà Gái\tMời Tối"}
               className={inputClass}
             />
             <div className="flex justify-end gap-2">
@@ -245,7 +247,7 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
         <p className="text-xs font-semibold uppercase tracking-wider text-[#7c6a60] mb-2">
           Thêm nhanh từng khách
         </p>
-        <div className="grid grid-cols-1 sm:grid-cols-[110px_1fr_160px_130px_auto] gap-2">
+        <div className="grid grid-cols-1 sm:grid-cols-[95px_1fr_140px_115px_110px_auto] gap-2">
           <input
             className={inputClass}
             placeholder="Xưng hô (Anh/Chị)"
@@ -278,6 +280,15 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
             <option value="groom">Nhà Trai</option>
             <option value="bride">Nhà Gái</option>
             <option value="both">Cả hai bên</option>
+          </select>
+          <select
+            className={inputClass}
+            value={newSession}
+            onChange={(e) => setNewSession(e.target.value as PartySession)}
+            title="Chọn phiên tiệc hiển thị trên thiệp của khách"
+          >
+            <option value="morning">Mời Sáng</option>
+            <option value="evening">Mời Tối</option>
           </select>
           <button
             type="button"
@@ -334,7 +345,7 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
               return (
                 <div
                   key={g.code}
-                  className="grid grid-cols-1 md:grid-cols-[80px_100px_1fr_150px_115px_auto] items-center gap-2 p-3 hover:bg-[#fff7f3]/50"
+                  className="grid grid-cols-1 md:grid-cols-[75px_90px_1fr_130px_105px_100px_auto] items-center gap-2 p-3 hover:bg-[#fff7f3]/50"
                 >
                   <span className="inline-flex items-center justify-center rounded-lg bg-[#f6eadd] px-2 py-1 font-mono text-xs font-semibold text-[#7c6a60]">
                     ?k={g.code}
@@ -388,6 +399,27 @@ export const GuestListManager: React.FC<GuestListManagerProps> = ({
                     <option value="groom">Nhà Trai</option>
                     <option value="bride">Nhà Gái</option>
                     <option value="both">Cả hai bên</option>
+                  </select>
+
+                  <select
+                    className={`rounded-lg border px-2 py-1.5 text-xs font-medium ${
+                      g.session === 'evening'
+                        ? 'border-amber-300 bg-amber-50 text-amber-900'
+                        : 'border-stone-200 bg-white text-[#4a3d36]'
+                    }`}
+                    value={g.session || 'morning'}
+                    onChange={(e) => {
+                      const next = [...guests];
+                      next[realIdx] = {
+                        ...next[realIdx],
+                        session: e.target.value as PartySession,
+                      };
+                      onChange(next);
+                    }}
+                    title="Thiệp của khách sẽ chỉ hiển thị tiệc Sáng hoặc Tối tương ứng"
+                  >
+                    <option value="morning">Mời Sáng</option>
+                    <option value="evening">Mời Tối</option>
                   </select>
 
                   <div className="flex items-center justify-end gap-1">

@@ -10,7 +10,6 @@ import { LocationMapModal, LocationSection } from '../components/LocationSection
 import { MusicPlayerButton } from '../components/MusicPlayerButton';
 import { PartyEventsSection } from '../components/PartyEventsSection';
 import { RsvpModal } from '../components/RsvpModal';
-import { ScheduleSection } from '../components/ScheduleSection';
 import { useWeddingData } from '../context/WeddingDataContext';
 import { loadDraftLocally } from '../lib/cloudSubmissionService';
 import { mergeCustomerPayloadIntoWeddingData } from '../lib/importExportCodec';
@@ -34,6 +33,16 @@ export const InvitationPage: React.FC = () => {
     if (!guestCodeParam || !Array.isArray(data.guests)) return null;
     return data.guests.find((g) => g.code.toLowerCase() === guestCodeParam) || null;
   }, [data.guests, guestCodeParam]);
+
+  // Determine Morning vs Evening edition based on guest's invited session (or ?session= override)
+  const sessionOverride = searchParams.get('session');
+  const activeSession: 'morning' | 'evening' =
+    sessionOverride === 'evening' || activeGuest?.session === 'evening' ? 'evening' : 'morning';
+
+  const displayedGroomParty =
+    activeSession === 'evening' ? data.events.eveningGroomParty : data.events.groomParty;
+  const displayedBrideParty =
+    activeSession === 'evening' ? data.events.eveningBrideParty : data.events.brideParty;
 
   const [isOpened, setIsOpened] = useState(
     () => searchParams.get('open') === '1' || Boolean(previewDraftId)
@@ -136,10 +145,10 @@ export const InvitationPage: React.FC = () => {
         {/* 3. Album Ảnh 3D Coverflow */}
         <AlbumCarouselSection title={data.album.sectionTitle} photos={data.album.photos} />
 
-        {/* 4. Hai Block Thông Tin Tiệc Cưới Độc Lập (Nhà Trai & Nhà Gái - Ảnh 1) */}
+        {/* 4. Hai Block Thông Tin Tiệc Cưới Độc Lập (Buổi Sáng hoặc Buổi Tối theo khách) */}
         <PartyEventsSection
-          groomParty={data.events.groomParty}
-          brideParty={data.events.brideParty}
+          groomParty={displayedGroomParty}
+          brideParty={displayedBrideParty}
           layoutMode={data.general.ceremonyLayoutMode}
           onOpenRsvp={handleOpenRsvp}
         />
@@ -147,10 +156,7 @@ export const InvitationPage: React.FC = () => {
         {/* 5. Địa điểm tổ chức mới (Bố cục vòm Ảnh 2 + Modal Google Maps) */}
         <LocationSection data={data} onSelectLocation={setActiveLocation} />
 
-        {/* 6. Lịch trình ngày cưới */}
-        <ScheduleSection title={data.schedule.sectionTitle} milestones={data.schedule.milestones} />
-
-        {/* 8. Sổ lưu bút */}
+        {/* 6. Sổ lưu bút */}
         <GuestbookSection
           title={data.guestbook.sectionTitle}
           wishes={wishes}

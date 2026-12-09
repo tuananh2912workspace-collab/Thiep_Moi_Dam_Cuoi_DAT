@@ -290,7 +290,7 @@ export const AdminPage: React.FC = () => {
     { id: 'bride', label: 'Nhà Gái (Vu Quy)' },
     { id: 'album', label: 'Album Ảnh' },
     { id: 'guests', label: `Khách mời (${draft.guests?.length || 0})` },
-    { id: 'schedule', label: 'Lịch trình & RSVP' },
+    { id: 'schedule', label: 'RSVP & Lưu bút' },
     { id: 'gifts', label: 'Mừng cưới (QR)' },
   ];
 
@@ -300,19 +300,51 @@ export const AdminPage: React.FC = () => {
     parentKey: 'groomParents' | 'brideParents',
     sideName: string
   ) => {
-    const party = draft.events[partyKey];
+    const eveningPartyKey: 'eveningGroomParty' | 'eveningBrideParty' =
+      partyKey === 'groomParty' ? 'eveningGroomParty' : 'eveningBrideParty';
+    const morningParty = draft.events[partyKey];
     const loc = draft.locations[locKey];
     const parents = draft.families[parentKey];
 
-    const patchParty = (field: keyof PartyCardData, val: string | number) => {
-      updateDraft((prev) => ({
-        ...prev,
-        events: {
-          ...prev.events,
-          [partyKey]: { ...prev.events[partyKey], [field]: val },
-        },
-      }));
+    const patchParty = (
+      targetKey: 'groomParty' | 'brideParty' | 'eveningGroomParty' | 'eveningBrideParty',
+      field: keyof PartyCardData,
+      val: string | number
+    ) => {
+      updateDraft((prev) => {
+        const baseFallback =
+          targetKey === 'eveningGroomParty'
+            ? prev.events.groomParty
+            : targetKey === 'eveningBrideParty'
+            ? prev.events.brideParty
+            : prev.events[targetKey];
+        const current = prev.events[targetKey] || baseFallback;
+        return {
+          ...prev,
+          events: {
+            ...prev.events,
+            [targetKey]: { ...current, [field]: val },
+          },
+        };
+      });
     };
+
+    const sessionConfigs: {
+      session: 'morning' | 'evening';
+      key: 'groomParty' | 'brideParty' | 'eveningGroomParty' | 'eveningBrideParty';
+      badge: string;
+    }[] = [
+      {
+        session: 'morning',
+        key: partyKey,
+        badge: `Phiên 1: Tiệc Buổi Sáng ${sideName} (Mặc định)`,
+      },
+      {
+        session: 'evening',
+        key: eveningPartyKey,
+        badge: `Phiên 2: Tiệc Buổi Tối ${sideName}`,
+      },
+    ];
 
     return (
       <div className="space-y-6">
@@ -389,121 +421,161 @@ export const AdminPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Party Card */}
-        <div className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
-          <h3 className="font-eb text-xl font-bold text-[#7c6a60] mb-4">
-            Thẻ Thông tin Tiệc Cưới {sideName} (Block Ảnh 1)
-          </h3>
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="md:col-span-2">
-              <FieldLabel>Nhãn tiêu đề thẻ</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.badgeTitle}
-                onChange={(e) => patchParty('badgeTitle', e.target.value)}
-              />
-            </div>
-            <div>
-              <FieldLabel>Giờ diễn ra chính</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.mainTime}
-                onChange={(e) => patchParty('mainTime', e.target.value)}
-              />
-            </div>
-            <div>
-              <FieldLabel>Thứ trong tuần</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.weekday}
-                onChange={(e) => patchParty('weekday', e.target.value)}
-              />
-            </div>
-            <div className="grid grid-cols-3 gap-2">
-              <div>
-                <FieldLabel>Ngày</FieldLabel>
-                <input
-                  type="number"
-                  min={1}
-                  max={31}
-                  className={inputClass}
-                  value={party.day}
-                  onChange={(e) => patchParty('day', Number(e.target.value) || 1)}
-                />
+        {/* Party Cards: Buổi Sáng & Buổi Tối */}
+        {sessionConfigs.map((cfg) => {
+          const pData = draft.events[cfg.key] || morningParty;
+          const isEvening = cfg.session === 'evening';
+          return (
+            <div key={cfg.key} className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span
+                    className={`inline-flex items-center rounded-full px-3 py-0.5 text-xs font-semibold ${
+                      isEvening ? 'bg-[#7c6a60] text-white' : 'bg-amber-100 text-amber-900'
+                    }`}
+                  >
+                    {cfg.badge}
+                  </span>
+                </div>
+                {isEvening && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      updateDraft((prev) => ({
+                        ...prev,
+                        events: {
+                          ...prev.events,
+                          [eveningPartyKey]: {
+                            ...(prev.events[eveningPartyKey] || prev.events[partyKey]),
+                            weekday: prev.events[partyKey].weekday,
+                            day: prev.events[partyKey].day,
+                            month: prev.events[partyKey].month,
+                            year: prev.events[partyKey].year,
+                            lunarDate: prev.events[partyKey].lunarDate,
+                            venueName: prev.events[partyKey].venueName,
+                            address: prev.events[partyKey].address,
+                          },
+                        },
+                      }));
+                    }}
+                    className="rounded-lg border border-[#7c6a60]/30 bg-white px-3 py-1 text-xs font-medium text-[#7c6a60] hover:bg-[#fff7f3]"
+                  >
+                    Copy ngày &amp; địa chỉ từ Buổi Sáng
+                  </button>
+                )}
               </div>
-              <div>
-                <FieldLabel>Tháng</FieldLabel>
-                <input
-                  type="number"
-                  min={1}
-                  max={12}
-                  className={inputClass}
-                  value={party.month}
-                  onChange={(e) => patchParty('month', Number(e.target.value) || 1)}
-                />
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div className="md:col-span-2">
+                  <FieldLabel>Nhãn tiêu đề thẻ</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.badgeTitle}
+                    onChange={(e) => patchParty(cfg.key, 'badgeTitle', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Giờ diễn ra chính</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.mainTime}
+                    onChange={(e) => patchParty(cfg.key, 'mainTime', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Thứ trong tuần</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.weekday}
+                    onChange={(e) => patchParty(cfg.key, 'weekday', e.target.value)}
+                  />
+                </div>
+                <div className="grid grid-cols-3 gap-2">
+                  <div>
+                    <FieldLabel>Ngày</FieldLabel>
+                    <input
+                      type="number"
+                      min={1}
+                      max={31}
+                      className={inputClass}
+                      value={pData.day}
+                      onChange={(e) => patchParty(cfg.key, 'day', Number(e.target.value) || 1)}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Tháng</FieldLabel>
+                    <input
+                      type="number"
+                      min={1}
+                      max={12}
+                      className={inputClass}
+                      value={pData.month}
+                      onChange={(e) => patchParty(cfg.key, 'month', Number(e.target.value) || 1)}
+                    />
+                  </div>
+                  <div>
+                    <FieldLabel>Năm</FieldLabel>
+                    <input
+                      type="number"
+                      min={2024}
+                      max={2035}
+                      className={inputClass}
+                      value={pData.year}
+                      onChange={(e) => patchParty(cfg.key, 'year', Number(e.target.value) || 2026)}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <FieldLabel>Ngày Âm lịch</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.lunarDate}
+                    onChange={(e) => patchParty(cfg.key, 'lunarDate', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Giờ Đón khách</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.welcomeTime}
+                    onChange={(e) => patchParty(cfg.key, 'welcomeTime', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Giờ Khai tiệc</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.partyTime}
+                    onChange={(e) => patchParty(cfg.key, 'partyTime', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Tên địa điểm tổ chức</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.venueName}
+                    onChange={(e) => patchParty(cfg.key, 'venueName', e.target.value)}
+                  />
+                </div>
+                <div>
+                  <FieldLabel>Tiêu đề sự kiện Google Calendar</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.calendarEventTitle}
+                    onChange={(e) => patchParty(cfg.key, 'calendarEventTitle', e.target.value)}
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <FieldLabel>Địa chỉ hiển thị trên thẻ</FieldLabel>
+                  <input
+                    className={inputClass}
+                    value={pData.address}
+                    onChange={(e) => patchParty(cfg.key, 'address', e.target.value)}
+                  />
+                </div>
               </div>
-              <div>
-                <FieldLabel>Năm</FieldLabel>
-                <input
-                  type="number"
-                  min={2024}
-                  max={2035}
-                  className={inputClass}
-                  value={party.year}
-                  onChange={(e) => patchParty('year', Number(e.target.value) || 2026)}
-                />
-              </div>
             </div>
-            <div>
-              <FieldLabel>Ngày Âm lịch</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.lunarDate}
-                onChange={(e) => patchParty('lunarDate', e.target.value)}
-              />
-            </div>
-            <div>
-              <FieldLabel>Giờ Đón khách</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.welcomeTime}
-                onChange={(e) => patchParty('welcomeTime', e.target.value)}
-              />
-            </div>
-            <div>
-              <FieldLabel>Giờ Khai tiệc</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.partyTime}
-                onChange={(e) => patchParty('partyTime', e.target.value)}
-              />
-            </div>
-            <div>
-              <FieldLabel>Tên địa điểm tổ chức</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.venueName}
-                onChange={(e) => patchParty('venueName', e.target.value)}
-              />
-            </div>
-            <div>
-              <FieldLabel>Tiêu đề sự kiện Google Calendar</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.calendarEventTitle}
-                onChange={(e) => patchParty('calendarEventTitle', e.target.value)}
-              />
-            </div>
-            <div className="md:col-span-2">
-              <FieldLabel>Địa chỉ hiển thị trên thẻ</FieldLabel>
-              <input
-                className={inputClass}
-                value={party.address}
-                onChange={(e) => patchParty('address', e.target.value)}
-              />
-            </div>
-          </div>
-        </div>
+          );
+        })}
 
         {/* Location Map Settings */}
         <div className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
@@ -1439,83 +1511,6 @@ export const AdminPage: React.FC = () => {
 
         {activeTab === 'schedule' && (
           <div className="space-y-6">
-            {/* Schedule Editor */}
-            <div className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="font-eb text-xl font-bold text-[#7c6a60]">Lịch trình ngày cưới</h3>
-                <button
-                  type="button"
-                  onClick={() =>
-                    updateDraft((p) => ({
-                      ...p,
-                      schedule: {
-                        ...p.schedule,
-                        milestones: [
-                          ...p.schedule.milestones,
-                          { id: `s_${Date.now()}`, time: '21:00', title: 'Hoạt động mới' },
-                        ],
-                      },
-                    }))
-                  }
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-[#7c6a60] px-3 py-2 text-xs font-medium text-white"
-                >
-                  <Plus className="h-4 w-4" />
-                  Thêm mốc giờ
-                </button>
-              </div>
-              <div className="space-y-3">
-                {draft.schedule.milestones.map((m, idx) => (
-                  <div
-                    key={m.id}
-                    className="grid grid-cols-1 sm:grid-cols-[120px_1fr_180px_44px] gap-2 items-center rounded-xl bg-white p-3 border border-[#7c6a60]/20"
-                  >
-                    <input
-                      className={inputClass}
-                      value={m.time}
-                      onChange={(e) => {
-                        const next = [...draft.schedule.milestones];
-                        next[idx] = { ...next[idx], time: e.target.value };
-                        updateDraft((p) => ({ ...p, schedule: { ...p.schedule, milestones: next } }));
-                      }}
-                    />
-                    <input
-                      className={inputClass}
-                      value={m.title}
-                      onChange={(e) => {
-                        const next = [...draft.schedule.milestones];
-                        next[idx] = { ...next[idx], title: e.target.value };
-                        updateDraft((p) => ({ ...p, schedule: { ...p.schedule, milestones: next } }));
-                      }}
-                    />
-                    <select
-                      className={inputClass}
-                      value={m.iconUrl || ''}
-                      onChange={(e) => {
-                        const next = [...draft.schedule.milestones];
-                        next[idx] = { ...next[idx], iconUrl: e.target.value || undefined };
-                        updateDraft((p) => ({ ...p, schedule: { ...p.schedule, milestones: next } }));
-                      }}
-                    >
-                      <option value="">Không có icon</option>
-                      <option value="/assets/theme/gate.webp">Cổng hoa</option>
-                      <option value="/assets/theme/cake.webp">Bánh cưới</option>
-                      <option value="/assets/theme/water.webp">Ly rượu</option>
-                    </select>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        const next = draft.schedule.milestones.filter((_, i) => i !== idx);
-                        updateDraft((p) => ({ ...p, schedule: { ...p.schedule, milestones: next } }));
-                      }}
-                      className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-            </div>
-
             {/* RSVP Guest List */}
             <div className="rounded-2xl border border-[#7c6a60]/20 bg-[#f6eadd]/60 p-5">
               <h3 className="font-eb text-xl font-bold text-[#7c6a60] mb-3">

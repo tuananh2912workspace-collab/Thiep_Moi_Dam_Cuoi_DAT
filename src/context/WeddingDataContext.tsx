@@ -82,6 +82,14 @@ function deepMergeWeddingData(base: WeddingData, partial: Partial<WeddingData>):
     events: {
       groomParty: { ...base.events.groomParty, ...(partial.events?.groomParty || {}) },
       brideParty: { ...base.events.brideParty, ...(partial.events?.brideParty || {}) },
+      eveningGroomParty: {
+        ...base.events.eveningGroomParty,
+        ...(partial.events?.eveningGroomParty || {}),
+      },
+      eveningBrideParty: {
+        ...base.events.eveningBrideParty,
+        ...(partial.events?.eveningBrideParty || {}),
+      },
     },
     locations: {
       sectionTitle: partial.locations?.sectionTitle ?? base.locations.sectionTitle,
@@ -336,6 +344,10 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
       const parsed = JSON.parse(jsonText);
       if (!parsed || typeof parsed !== 'object') {
         return { ok: false, error: 'File JSON không hợp lệ.' };
+      }
+      if ('submittedAt' in parsed && !('guestbook' in parsed)) {
+        const custRes = await importCustomerPayload(parsed, pinForCloud);
+        return { ok: custRes.ok, error: custRes.error };
       }
       const merged = deepMergeWeddingData(defaultWeddingData, parsed as Partial<WeddingData>);
       const cloudRes = await updateData(merged, pinForCloud);

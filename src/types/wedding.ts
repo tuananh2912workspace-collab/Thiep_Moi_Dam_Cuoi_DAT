@@ -75,12 +75,15 @@ export interface RsvpRecord {
   createdAt: string;
 }
 
+export type PartySession = 'morning' | 'evening';
+
 export interface GuestInviteItem {
   code: string;
   salutation: string;
   name: string;
   companion?: string;
   side: 'groom' | 'bride' | 'both';
+  session?: PartySession;
 }
 
 export interface WeddingData {
@@ -128,6 +131,8 @@ export interface WeddingData {
   events: {
     groomParty: PartyCardData;
     brideParty: PartyCardData;
+    eveningGroomParty: PartyCardData;
+    eveningBrideParty: PartyCardData;
   };
   locations: {
     sectionTitle: string;

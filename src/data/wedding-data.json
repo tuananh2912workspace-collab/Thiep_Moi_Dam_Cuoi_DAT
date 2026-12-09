@@ -84,6 +84,40 @@
       "venueName": "Tư gia Nhà Gái",
       "address": "Số 09, ngõ 548, đường Lê Văn Sỹ, Phường 14, Quận 3, TP. Hồ Chí Minh",
       "calendarEventTitle": "Lễ Vu Quy Hoàng Nam & Thảo Vy (Nhà Gái)"
+    },
+    "eveningGroomParty": {
+      "id": "groom",
+      "badgeTitle": "Tiệc Cưới Buổi Tối - Tư gia Nhà Trai",
+      "sectionHeading": "THÔNG TIN TIỆC CƯỚI",
+      "subHeading": "Tiệc cưới buổi tối sẽ diễn ra vào lúc:",
+      "mainTime": "18:00",
+      "weekday": "THỨ BẢY",
+      "day": 26,
+      "month": 12,
+      "year": 2026,
+      "lunarDate": "(Tức ngày 18 tháng 11 năm Bính Ngọ)",
+      "welcomeTime": "17:30",
+      "partyTime": "18:00",
+      "venueName": "Tư gia Nhà Trai",
+      "address": "Số 839, đường Nguyễn Công Trứ, phường Cầu Ông Lãnh, Quận 1, TP. Hồ Chí Minh",
+      "calendarEventTitle": "Tiệc Cưới Buổi Tối (Nhà Trai)"
+    },
+    "eveningBrideParty": {
+      "id": "bride",
+      "badgeTitle": "Tiệc Cưới Buổi Tối - Tư gia Nhà Gái",
+      "sectionHeading": "THÔNG TIN TIỆC CƯỚI",
+      "subHeading": "Tiệc cưới buổi tối sẽ diễn ra vào lúc:",
+      "mainTime": "18:00",
+      "weekday": "THỨ BẢY",
+      "day": 26,
+      "month": 12,
+      "year": 2026,
+      "lunarDate": "(Tức ngày 18 tháng 11 năm Bính Ngọ)",
+      "welcomeTime": "17:30",
+      "partyTime": "18:00",
+      "venueName": "Tư gia Nhà Gái",
+      "address": "Số 09, ngõ 548, đường Lê Văn Sỹ, Phường 14, Quận 3, TP. Hồ Chí Minh",
+      "calendarEventTitle": "Tiệc Cưới Buổi Tối (Nhà Gái)"
     }
   },
   "locations": {
@@ -161,19 +195,22 @@
       "salutation": "Anh",
       "name": "Nguyễn Minh Tuấn",
       "companion": "& Người thương",
-      "side": "groom"
+      "side": "groom",
+      "session": "morning"
     },
     {
       "code": "b4c7",
       "salutation": "Chị",
       "name": "Trần Lan Anh",
-      "side": "bride"
+      "side": "bride",
+      "session": "evening"
     },
     {
       "code": "c9e1",
       "salutation": "Bạn",
       "name": "Lê Quốc Bảo",
-      "side": "both"
+      "side": "both",
+      "session": "morning"
     }
   ]
 }

@@ -111,20 +111,32 @@ export const RsvpDashboardPage: React.FC = () => {
     });
   }, [pendingGuests, sideFilter, search]);
 
+  const guestSessionMap = useMemo(() => {
+    const map = new Map<string, 'morning' | 'evening'>();
+    for (const g of data.guests || []) {
+      map.set(g.code.toLowerCase(), g.session === 'evening' ? 'evening' : 'morning');
+    }
+    return map;
+  }, [data.guests]);
+
   const handleExportExcel = async () => {
     const XLSX = await import('xlsx');
     const sideText = (s: 'groom' | 'bride' | 'both') =>
       s === 'groom' ? 'Nhà Trai' : s === 'bride' ? 'Nhà Gái' : 'Cả hai bên';
 
-    const rows = rsvpList.map((r, i) => ({
-      STT: i + 1,
-      'Tên khách': r.name,
-      'Khách bên': sideText(r.side),
-      'Trạng thái': r.attending ? 'Tham dự' : 'Không tham dự',
-      'Số lượng người': r.attending ? r.guestCount : 0,
-      'Lời nhắn': r.note || '',
-      'Cập nhật lúc': r.createdAt,
-    }));
+    const rows = rsvpList.map((r, i) => {
+      const session = r.guestCode ? guestSessionMap.get(r.guestCode.toLowerCase()) : undefined;
+      return {
+        STT: i + 1,
+        'Tên khách': r.name,
+        'Khách bên': sideText(r.side),
+        'Phiên mời': session === 'evening' ? 'Mời Tối' : 'Mời Sáng',
+        'Trạng thái': r.attending ? 'Tham dự' : 'Không tham dự',
+        'Số lượng người': r.attending ? r.guestCount : 0,
+        'Lời nhắn': r.note || '',
+        'Cập nhật lúc': r.createdAt,
+      };
+    });
 
     const summaryRows = [
       { 'Chỉ số': 'Tổng số khách sẽ tham dự (người)', 'Giá trị': stats.totalPeople },
@@ -137,7 +149,7 @@ export const RsvpDashboardPage: React.FC = () => {
 
     const wb = XLSX.utils.book_new();
     const ws1 = XLSX.utils.json_to_sheet(rows);
-    ws1['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 15 }, { wch: 16 }, { wch: 16 }, { wch: 40 }, { wch: 22 }];
+    ws1['!cols'] = [{ wch: 6 }, { wch: 28 }, { wch: 15 }, { wch: 13 }, { wch: 16 }, { wch: 16 }, { wch: 40 }, { wch: 22 }];
     XLSX.utils.book_append_sheet(wb, ws1, 'DanhSachRSVP');
 
     const ws2 = XLSX.utils.json_to_sheet(summaryRows);
@@ -368,6 +380,19 @@ export const RsvpDashboardPage: React.FC = () => {
                           {r.side === 'groom' ? 'Nhà Trai' : r.side === 'bride' ? 'Nhà Gái' : 'Cả hai bên'}
                         </span>
                         {r.guestCode && (
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-medium ${
+                              guestSessionMap.get(r.guestCode.toLowerCase()) === 'evening'
+                                ? 'bg-amber-100 text-amber-900'
+                                : 'bg-stone-100 text-stone-700'
+                            }`}
+                          >
+                            {guestSessionMap.get(r.guestCode.toLowerCase()) === 'evening'
+                              ? 'Mời Tối'
+                              : 'Mời Sáng'}
+                          </span>
+                        )}
+                        {r.guestCode && (
                           <span className="font-mono text-[11px] text-[#918077]">
                             ?k={r.guestCode}
                           </span>
@@ -413,6 +438,15 @@ export const RsvpDashboardPage: React.FC = () => {
                     )}
                     <span className="ml-2 rounded-full bg-[#f6eadd] px-2 py-0.5 text-[11px] text-[#7c6a60]">
                       {g.side === 'groom' ? 'Nhà Trai' : g.side === 'bride' ? 'Nhà Gái' : 'Cả hai bên'}
+                    </span>
+                    <span
+                      className={`ml-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                        g.session === 'evening'
+                          ? 'bg-amber-100 text-amber-900'
+                          : 'bg-stone-100 text-stone-700'
+                      }`}
+                    >
+                      {g.session === 'evening' ? 'Mời Tối' : 'Mời Sáng'}
                     </span>
                   </div>
                   <span className="font-mono text-xs text-[#918077]">?k={g.code}</span>

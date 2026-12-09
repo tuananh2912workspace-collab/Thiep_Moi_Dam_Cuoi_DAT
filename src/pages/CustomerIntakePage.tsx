@@ -66,19 +66,31 @@ const Label: React.FC<{ children: React.ReactNode; required?: boolean }> = ({
 );
 
 export const CustomerIntakePage: React.FC = () => {
-  const { data } = useWeddingData();
+  const { data, cloudLoaded } = useWeddingData();
   const [searchParams] = useSearchParams();
   const initialDraftId = searchParams.get('draftId') || undefined;
 
   const [step, setStep] = useState<number>(1);
   const [draftId, setDraftId] = useState<string | undefined>(initialDraftId);
-  const [form, setForm] = useState<CustomerSubmissionPayload>(() => {
+  const [hasUserEdited, setHasUserEdited] = useState(false);
+  const [form, setRawForm] = useState<CustomerSubmissionPayload>(() => {
     if (initialDraftId) {
       const existing = loadDraftLocally(initialDraftId);
       if (existing) return existing;
     }
     return extractCustomerPayload(data);
   });
+
+  const setForm: React.Dispatch<React.SetStateAction<CustomerSubmissionPayload>> = (updater) => {
+    setHasUserEdited(true);
+    setRawForm(updater);
+  };
+
+  useEffect(() => {
+    if (cloudLoaded && !initialDraftId && !hasUserEdited) {
+      setRawForm(extractCustomerPayload(data));
+    }
+  }, [cloudLoaded, data, initialDraftId, hasUserEdited]);
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [submitting, setSubmitting] = useState(false);
@@ -663,161 +675,249 @@ export const CustomerIntakePage: React.FC = () => {
 
             {/* STEP 2: Events & Locations */}
             {step === 2 && (
-              <div className="space-y-5">
+              <div className="space-y-6">
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3 text-xs text-amber-900">
+                  Mỗi nhà có <strong>2 phiên tiệc: Buổi Sáng &amp; Buổi Tối</strong>. Ở bước Danh sách Khách mời, bạn sẽ chọn khách nào thuộc <strong>Mời Sáng</strong> hoặc <strong>Mời Tối</strong> — thiệp mở ra sẽ chỉ hiển thị đúng thông tin giờ/ngày của phiên đó.
+                </div>
+
                 {(['groom', 'bride'] as const).map((side) => {
                   const isGroom = side === 'groom';
-                  const partyKey = isGroom ? 'groomParty' : 'brideParty';
-                  const party = form.events[partyKey];
+                  const morningKey = isGroom ? 'groomParty' : 'brideParty';
+                  const eveningKey = isGroom ? 'eveningGroomParty' : 'eveningBrideParty';
+                  const morningParty = form.events[morningKey];
+                  const eveningParty = form.events[eveningKey] || morningParty;
                   const loc = form.locations[side];
+
+                  const updatePartyField = (
+                    key: 'groomParty' | 'brideParty' | 'eveningGroomParty' | 'eveningBrideParty',
+                    patch: Partial<typeof morningParty>
+                  ) => {
+                    setForm((p) => {
+                      const baseFallback =
+                        key === 'eveningGroomParty'
+                          ? p.events.groomParty
+                          : key === 'eveningBrideParty'
+                          ? p.events.brideParty
+                          : p.events[key];
+                      const current = p.events[key] || baseFallback;
+                      return {
+                        ...p,
+                        events: {
+                          ...p.events,
+                          [key]: { ...current, ...patch },
+                        },
+                      };
+                    });
+                  };
 
                   return (
                     <div
                       key={side}
-                      className="rounded-xl bg-[#fff7f3] p-4 border border-[#7c6a60]/15 space-y-3"
+                      className="rounded-xl bg-[#fff7f3] p-4 border border-[#7c6a60]/15 space-y-4"
                     >
                       <h2 className="font-eb text-xl font-bold text-[#7c6a60]">
                         {isGroom ? 'Lễ Thành Hôn (Nhà Trai)' : 'Lễ Vu Quy (Nhà Gái)'}
                       </h2>
-                      <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                        <div>
-                          <Label>Giờ tiệc</Label>
-                          <input
-                            className={inputClass}
-                            value={party.mainTime}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], mainTime: e.target.value },
-                                },
-                              }))
-                            }
-                          />
+
+                      {/* Buổi Sáng */}
+                      <div className="rounded-xl bg-white/80 p-3.5 border border-[#7c6a60]/15 space-y-3">
+                        <div className="flex items-center justify-between">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-100 px-3 py-0.5 text-xs font-semibold text-amber-900">
+                            Phiên 1: Tiệc Buổi Sáng (Mặc định)
+                          </span>
                         </div>
-                        <div>
-                          <Label>Đón khách</Label>
-                          <input
-                            className={inputClass}
-                            value={party.welcomeTime}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], welcomeTime: e.target.value },
-                                },
-                              }))
-                            }
-                          />
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          <div>
+                            <Label>Giờ tiệc</Label>
+                            <input
+                              className={inputClass}
+                              value={morningParty.mainTime}
+                              onChange={(e) => updatePartyField(morningKey, { mainTime: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>Đón khách</Label>
+                            <input
+                              className={inputClass}
+                              value={morningParty.welcomeTime}
+                              onChange={(e) => updatePartyField(morningKey, { welcomeTime: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>Khai tiệc</Label>
+                            <input
+                              className={inputClass}
+                              value={morningParty.partyTime}
+                              onChange={(e) => updatePartyField(morningKey, { partyTime: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>Thứ</Label>
+                            <input
+                              className={inputClass}
+                              value={morningParty.weekday}
+                              onChange={(e) => updatePartyField(morningKey, { weekday: e.target.value })}
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <Label>Khai tiệc</Label>
-                          <input
-                            className={inputClass}
-                            value={party.partyTime}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], partyTime: e.target.value },
-                                },
-                              }))
-                            }
-                          />
-                        </div>
-                        <div>
-                          <Label>Thứ</Label>
-                          <input
-                            className={inputClass}
-                            value={party.weekday}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], weekday: e.target.value },
-                                },
-                              }))
-                            }
-                          />
+
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                          <div>
+                            <Label>Ngày</Label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={31}
+                              className={inputClass}
+                              value={morningParty.day}
+                              onChange={(e) =>
+                                updatePartyField(morningKey, { day: Number(e.target.value) || 1 })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <Label>Tháng</Label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={12}
+                              className={inputClass}
+                              value={morningParty.month}
+                              onChange={(e) =>
+                                updatePartyField(morningKey, { month: Number(e.target.value) || 1 })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <Label>Năm</Label>
+                            <input
+                              type="number"
+                              min={2024}
+                              max={2035}
+                              className={inputClass}
+                              value={morningParty.year}
+                              onChange={(e) =>
+                                updatePartyField(morningKey, { year: Number(e.target.value) || 2026 })
+                              }
+                            />
+                          </div>
+                          <div className="col-span-3 sm:col-span-1">
+                            <Label>Âm lịch</Label>
+                            <input
+                              className={inputClass}
+                              value={morningParty.lunarDate}
+                              onChange={(e) => updatePartyField(morningKey, { lunarDate: e.target.value })}
+                            />
+                          </div>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
-                        <div>
-                          <Label>Ngày</Label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={31}
-                            className={inputClass}
-                            value={party.day}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], day: Number(e.target.value) || 1 },
-                                },
-                              }))
+                      {/* Buổi Tối */}
+                      <div className="rounded-xl bg-white/80 p-3.5 border border-[#7c6a60]/15 space-y-3">
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 rounded-full bg-[#7c6a60] px-3 py-0.5 text-xs font-semibold text-white">
+                            Phiên 2: Tiệc Buổi Tối
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() =>
+                              updatePartyField(eveningKey, {
+                                weekday: morningParty.weekday,
+                                day: morningParty.day,
+                                month: morningParty.month,
+                                year: morningParty.year,
+                                lunarDate: morningParty.lunarDate,
+                                address: morningParty.address,
+                              })
                             }
-                          />
+                            className="text-xs font-medium text-[#7c6a60] underline hover:text-[#4a3d36]"
+                          >
+                            Copy ngày &amp; địa chỉ từ Buổi Sáng
+                          </button>
                         </div>
-                        <div>
-                          <Label>Tháng</Label>
-                          <input
-                            type="number"
-                            min={1}
-                            max={12}
-                            className={inputClass}
-                            value={party.month}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], month: Number(e.target.value) || 1 },
-                                },
-                              }))
-                            }
-                          />
+                        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                          <div>
+                            <Label>Giờ tiệc</Label>
+                            <input
+                              className={inputClass}
+                              value={eveningParty.mainTime}
+                              onChange={(e) => updatePartyField(eveningKey, { mainTime: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>Đón khách</Label>
+                            <input
+                              className={inputClass}
+                              value={eveningParty.welcomeTime}
+                              onChange={(e) => updatePartyField(eveningKey, { welcomeTime: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>Khai tiệc</Label>
+                            <input
+                              className={inputClass}
+                              value={eveningParty.partyTime}
+                              onChange={(e) => updatePartyField(eveningKey, { partyTime: e.target.value })}
+                            />
+                          </div>
+                          <div>
+                            <Label>Thứ</Label>
+                            <input
+                              className={inputClass}
+                              value={eveningParty.weekday}
+                              onChange={(e) => updatePartyField(eveningKey, { weekday: e.target.value })}
+                            />
+                          </div>
                         </div>
-                        <div>
-                          <Label>Năm</Label>
-                          <input
-                            type="number"
-                            min={2024}
-                            max={2035}
-                            className={inputClass}
-                            value={party.year}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], year: Number(e.target.value) || 2026 },
-                                },
-                              }))
-                            }
-                          />
-                        </div>
-                        <div className="col-span-3 sm:col-span-1">
-                          <Label>Âm lịch</Label>
-                          <input
-                            className={inputClass}
-                            value={party.lunarDate}
-                            onChange={(e) =>
-                              setForm((p) => ({
-                                ...p,
-                                events: {
-                                  ...p.events,
-                                  [partyKey]: { ...p.events[partyKey], lunarDate: e.target.value },
-                                },
-                              }))
-                            }
-                          />
+
+                        <div className="grid grid-cols-3 sm:grid-cols-4 gap-3">
+                          <div>
+                            <Label>Ngày</Label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={31}
+                              className={inputClass}
+                              value={eveningParty.day}
+                              onChange={(e) =>
+                                updatePartyField(eveningKey, { day: Number(e.target.value) || 1 })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <Label>Tháng</Label>
+                            <input
+                              type="number"
+                              min={1}
+                              max={12}
+                              className={inputClass}
+                              value={eveningParty.month}
+                              onChange={(e) =>
+                                updatePartyField(eveningKey, { month: Number(e.target.value) || 1 })
+                              }
+                            />
+                          </div>
+                          <div>
+                            <Label>Năm</Label>
+                            <input
+                              type="number"
+                              min={2024}
+                              max={2035}
+                              className={inputClass}
+                              value={eveningParty.year}
+                              onChange={(e) =>
+                                updatePartyField(eveningKey, { year: Number(e.target.value) || 2026 })
+                              }
+                            />
+                          </div>
+                          <div className="col-span-3 sm:col-span-1">
+                            <Label>Âm lịch</Label>
+                            <input
+                              className={inputClass}
+                              value={eveningParty.lunarDate}
+                              onChange={(e) => updatePartyField(eveningKey, { lunarDate: e.target.value })}
+                            />
+                          </div>
                         </div>
                       </div>
 
@@ -832,7 +932,11 @@ export const CustomerIntakePage: React.FC = () => {
                               ...p,
                               events: {
                                 ...p.events,
-                                [partyKey]: { ...p.events[partyKey], address: val },
+                                [morningKey]: { ...p.events[morningKey], address: val },
+                                [eveningKey]: {
+                                  ...(p.events[eveningKey] || p.events[morningKey]),
+                                  address: val,
+                                },
                               },
                               locations: {
                                 ...p.locations,
