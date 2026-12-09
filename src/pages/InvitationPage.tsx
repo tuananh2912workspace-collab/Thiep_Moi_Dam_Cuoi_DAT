@@ -18,7 +18,7 @@ import { mergeCustomerPayloadIntoWeddingData } from '../lib/importExportCodec';
 import { LocationItem } from '../types/wedding';
 
 export const InvitationPage: React.FC = () => {
-  const { data: liveData, wishes, addWish, addRsvp } = useWeddingData();
+  const { data: liveData, wishes, addWish } = useWeddingData();
   const [searchParams] = useSearchParams();
   const previewDraftId = searchParams.get('previewDraft');
   const guestCodeParam = searchParams.get('k')?.trim().toLowerCase() || '';
@@ -173,14 +173,16 @@ export const InvitationPage: React.FC = () => {
       {/* Modals */}
       <RsvpModal
         open={rsvpOpen}
-        defaultSide={rsvpSide}
+        defaultSide={
+          activeGuest && activeGuest.side !== 'both' ? activeGuest.side : rsvpSide
+        }
+        guestCode={activeGuest?.code}
         defaultGuestName={
           activeGuest
             ? `${activeGuest.salutation ? `${activeGuest.salutation} ` : ''}${activeGuest.name}`
             : ''
         }
         onClose={() => setRsvpOpen(false)}
-        onSubmit={addRsvp}
       />
       <LocationMapModal location={activeLocation} onClose={() => setActiveLocation(null)} />
     </div>

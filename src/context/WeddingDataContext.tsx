@@ -1,5 +1,16 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import defaultDataJson from '../data/wedding-data.json';
+import {
+  deleteRsvpFromCloud,
+  deleteWishFromCloud,
+  fetchActiveConfigFromCloud,
+  fetchRsvpListFromCloud,
+  fetchWishesFromCloud,
+  insertWishToCloud,
+  isCloudStorageConfigured,
+  saveActiveConfigToCloud,
+  upsertRsvpToCloud,
+} from '../lib/cloudSubmissionService';
 import { mergeCustomerPayloadIntoWeddingData } from '../lib/importExportCodec';
 import { GuestbookWish, RsvpRecord, WeddingData } from '../types/wedding';
 
@@ -9,20 +20,44 @@ const STORAGE_KEY_RSVP = 'thiep_cuoi_rsvp_records_v1';
 
 export const defaultWeddingData = defaultDataJson as WeddingData;
 
+export function buildRsvpGuestKey(name: string, guestCode?: string): string {
+  if (guestCode && guestCode.trim()) {
+    return `code:${guestCode.trim().toLowerCase()}`;
+  }
+  const normalized = name.trim().toLowerCase().replace(/\s+/g, ' ');
+  return `name:${normalized}`;
+}
+
 interface WeddingDataContextValue {
   data: WeddingData;
   wishes: GuestbookWish[];
   rsvpList: RsvpRecord[];
-  updateData: (nextData: WeddingData) => void;
-  resetData: () => void;
-  importDataFromJson: (jsonText: string) => { ok: boolean; error?: string };
-  importCustomerPayload: (payload: unknown) => { ok: boolean; error?: string; summary?: string };
+  cloudLoaded: boolean;
+  cloudConfigExists: boolean;
+  cloudSyncMessage: string | null;
+  updateData: (nextData: WeddingData, pinForCloud?: string) => Promise<{ ok: boolean; error?: string }>;
+  syncLocalToCloud: (pinForCloud: string) => Promise<{ ok: boolean; error?: string }>;
+  resetData: (pinForCloud?: string) => Promise<void>;
+  importDataFromJson: (jsonText: string, pinForCloud?: string) => Promise<{ ok: boolean; error?: string }>;
+  importCustomerPayload: (
+    payload: unknown,
+    pinForCloud?: string
+  ) => Promise<{ ok: boolean; error?: string; summary?: string }>;
   exportDataAsJson: () => void;
   exportDataAsCsv: () => void;
   addWish: (name: string, message: string) => void;
-  deleteWish: (id: string) => void;
-  addRsvp: (record: Omit<RsvpRecord, 'id' | 'createdAt'>) => void;
-  deleteRsvp: (id: string) => void;
+  deleteWish: (id: string, pinForCloud?: string) => void;
+  findExistingRsvp: (name: string, guestCode?: string) => RsvpRecord | undefined;
+  addRsvp: (record: {
+    name: string;
+    guestCode?: string;
+    attending: boolean;
+    guestCount: number;
+    side: 'groom' | 'bride' | 'both';
+    note: string;
+  }) => Promise<{ updatedExisting: boolean }>;
+  deleteRsvp: (id: string, pinForCloud?: string) => void;
+  refreshRsvpAndWishes: () => Promise<void>;
 }
 
 const WeddingDataContext = createContext<WeddingDataContextValue | null>(null);
@@ -110,6 +145,91 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     return [];
   });
 
+  const [cloudLoaded, setCloudLoaded] = useState(!isCloudStorageConfigured());
+  const [cloudConfigExists, setCloudConfigExists] = useState(false);
+  const [cloudSyncMessage, setCloudSyncMessage] = useState<string | null>(null);
+
+  const refreshRsvpAndWishes = async () => {
+    if (!isCloudStorageConfigured()) return;
+    const [cloudRsvps, cloudWishes] = await Promise.all([
+      fetchRsvpListFromCloud(),
+      fetchWishesFromCloud(),
+    ]);
+    if (cloudRsvps.length > 0) {
+      setRsvpList(cloudRsvps);
+      try {
+        localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(cloudRsvps));
+      } catch {
+        // ignore
+      }
+    }
+    if (cloudWishes.length > 0) {
+      setWishes(cloudWishes);
+      try {
+        localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(cloudWishes));
+      } catch {
+        // ignore
+      }
+    }
+  };
+
+  // Load official published config, RSVPs, and Wishes from Supabase Cloud on mount
+  useEffect(() => {
+    if (!isCloudStorageConfigured()) {
+      setCloudLoaded(true);
+      return;
+    }
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const [configRes, cloudRsvps, cloudWishes] = await Promise.all([
+          fetchActiveConfigFromCloud(),
+          fetchRsvpListFromCloud(),
+          fetchWishesFromCloud(),
+        ]);
+        if (cancelled) return;
+
+        if (configRes.exists && configRes.payload) {
+          const merged = deepMergeWeddingData(defaultWeddingData, configRes.payload);
+          setData(merged);
+          setCloudConfigExists(true);
+          try {
+            localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(merged));
+          } catch {
+            // ignore
+          }
+        } else {
+          setCloudConfigExists(false);
+        }
+
+        if (cloudRsvps.length > 0) {
+          setRsvpList(cloudRsvps);
+          try {
+            localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(cloudRsvps));
+          } catch {
+            // ignore
+          }
+        }
+
+        if (cloudWishes.length > 0) {
+          setWishes(cloudWishes);
+          try {
+            localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(cloudWishes));
+          } catch {
+            // ignore
+          }
+        }
+      } finally {
+        if (!cancelled) setCloudLoaded(true);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
   useEffect(() => {
     document.title = data.general.siteTitle;
   }, [data.general.siteTitle]);
@@ -130,39 +250,119 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
           // ignore
         }
       }
+      if (e.key === STORAGE_KEY_RSVP && e.newValue) {
+        try {
+          setRsvpList(JSON.parse(e.newValue));
+        } catch {
+          // ignore
+        }
+      }
     };
     window.addEventListener('storage', onStorage);
     return () => window.removeEventListener('storage', onStorage);
   }, []);
 
-  const updateData = (nextData: WeddingData) => {
+  const persistLocalData = (nextData: WeddingData) => {
     setData(nextData);
-    localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(nextData));
+    try {
+      localStorage.setItem(STORAGE_KEY_DATA, JSON.stringify(nextData));
+    } catch {
+      // ignore quota error
+    }
   };
 
-  const resetData = () => {
-    setData(defaultWeddingData);
-    localStorage.removeItem(STORAGE_KEY_DATA);
+  const syncLocalToCloud = async (
+    pinForCloud: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    if (!isCloudStorageConfigured()) {
+      return { ok: false, error: 'Chưa cấu hình Supabase Cloud.' };
+    }
+    setCloudSyncMessage('Đang đồng bộ dữ liệu lên Cloud...');
+    const res = await saveActiveConfigToCloud(pinForCloud, data);
+    if (res.ok && res.syncedData) {
+      persistLocalData(res.syncedData);
+      setCloudConfigExists(true);
+      setCloudSyncMessage('Đã đồng bộ lên Cloud thành công!');
+      setTimeout(() => setCloudSyncMessage(null), 4000);
+      return { ok: true };
+    }
+    setCloudSyncMessage(null);
+    return { ok: false, error: res.error };
+  };
+
+  const updateData = async (
+    nextData: WeddingData,
+    pinForCloud?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
+    persistLocalData(nextData);
+    if (isCloudStorageConfigured() && pinForCloud) {
+      setCloudSyncMessage('Đang lưu lên Supabase Cloud...');
+      const res = await saveActiveConfigToCloud(pinForCloud, nextData);
+      if (res.ok && res.syncedData) {
+        persistLocalData(res.syncedData);
+        setCloudConfigExists(true);
+        setCloudSyncMessage('Đã đồng bộ lên Cloud!');
+        setTimeout(() => setCloudSyncMessage(null), 3500);
+        return { ok: true };
+      }
+      setCloudSyncMessage(null);
+      return { ok: false, error: res.error };
+    }
+    return { ok: true };
+  };
+
+  const resetData = async (pinForCloud?: string) => {
+    persistLocalData(defaultWeddingData);
     setWishes(defaultWeddingData.guestbook.initialWishes);
+    localStorage.removeItem(STORAGE_KEY_DATA);
     localStorage.removeItem(STORAGE_KEY_WISHES);
+    if (isCloudStorageConfigured() && pinForCloud) {
+      await saveActiveConfigToCloud(pinForCloud, defaultWeddingData);
+    }
   };
 
-  const importDataFromJson = (jsonText: string): { ok: boolean; error?: string } => {
+  const importDataFromJson = async (
+    jsonText: string,
+    pinForCloud?: string
+  ): Promise<{ ok: boolean; error?: string }> => {
     try {
       const parsed = JSON.parse(jsonText);
       if (!parsed || typeof parsed !== 'object') {
         return { ok: false, error: 'File JSON không hợp lệ.' };
       }
       const merged = deepMergeWeddingData(defaultWeddingData, parsed as Partial<WeddingData>);
-      updateData(merged);
+      const cloudRes = await updateData(merged, pinForCloud);
       if (Array.isArray(merged.guestbook?.initialWishes)) {
         setWishes(merged.guestbook.initialWishes);
-        localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(merged.guestbook.initialWishes));
+        try {
+          localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(merged.guestbook.initialWishes));
+        } catch {
+          // ignore
+        }
+      }
+      if (!cloudRes.ok) {
+        return { ok: false, error: cloudRes.error };
       }
       return { ok: true };
     } catch (err) {
       return { ok: false, error: err instanceof Error ? err.message : 'Không thể đọc file JSON.' };
     }
+  };
+
+  const importCustomerPayload = async (
+    payload: unknown,
+    pinForCloud?: string
+  ): Promise<{ ok: boolean; error?: string; summary?: string }> => {
+    const res = mergeCustomerPayloadIntoWeddingData(data, payload);
+    if (!res.ok) return { ok: false, error: res.error };
+    const cloudRes = await updateData(res.data, pinForCloud);
+    if (!cloudRes.ok && isCloudStorageConfigured() && pinForCloud) {
+      return {
+        ok: true,
+        summary: `${res.summary} (Lưu ý đồng bộ Cloud: ${cloudRes.error})`,
+      };
+    }
+    return { ok: true, summary: res.summary };
   };
 
   const exportDataAsJson = () => {
@@ -212,46 +412,128 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
     const now = new Date();
     const pad = (n: number) => String(n).padStart(2, '0');
     const timestamp = `${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())} ${now.getDate()}/${now.getMonth() + 1}/${now.getFullYear()}`;
-    const next: GuestbookWish[] = [
-      { id: `w_${Date.now()}`, name: name.trim(), message: message.trim(), timestamp },
-      ...wishes,
-    ];
+    const localWish: GuestbookWish = {
+      id: `w_${Date.now()}`,
+      name: name.trim(),
+      message: message.trim(),
+      timestamp,
+    };
+    const next = [localWish, ...wishes];
     setWishes(next);
-    localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(next));
+    try {
+      localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+
+    if (isCloudStorageConfigured()) {
+      insertWishToCloud(name.trim(), message.trim(), timestamp).then((saved) => {
+        if (saved) {
+          setWishes((curr) => [saved, ...curr.filter((w) => w.id !== localWish.id)]);
+        }
+      });
+    }
   };
 
-  const deleteWish = (id: string) => {
+  const deleteWish = (id: string, pinForCloud?: string) => {
     const next = wishes.filter((w) => w.id !== id);
     setWishes(next);
-    localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(next));
+    try {
+      localStorage.setItem(STORAGE_KEY_WISHES, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    if (isCloudStorageConfigured() && pinForCloud) {
+      deleteWishFromCloud(pinForCloud, id);
+    }
   };
 
-  const addRsvp = (record: Omit<RsvpRecord, 'id' | 'createdAt'>) => {
-    const next: RsvpRecord[] = [
-      {
-        ...record,
-        id: `rsvp_${Date.now()}`,
-        createdAt: new Date().toLocaleString('vi-VN'),
-      },
-      ...rsvpList,
-    ];
-    setRsvpList(next);
-    localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(next));
+  const findExistingRsvp = (name: string, guestCode?: string): RsvpRecord | undefined => {
+    const key = buildRsvpGuestKey(name, guestCode);
+    const byKey = rsvpList.find((r) => r.guestKey === key);
+    if (byKey) return byKey;
+    if (guestCode) {
+      const codeKey = `code:${guestCode.trim().toLowerCase()}`;
+      const byCode = rsvpList.find((r) => r.guestKey === codeKey);
+      if (byCode) return byCode;
+    }
+    const nameKey = buildRsvpGuestKey(name);
+    return rsvpList.find((r) => buildRsvpGuestKey(r.name) === nameKey);
   };
 
-  const deleteRsvp = (id: string) => {
+  const addRsvp = async (record: {
+    name: string;
+    guestCode?: string;
+    attending: boolean;
+    guestCount: number;
+    side: 'groom' | 'bride' | 'both';
+    note: string;
+  }): Promise<{ updatedExisting: boolean }> => {
+    const guestKey = buildRsvpGuestKey(record.name, record.guestCode);
+    const existing = findExistingRsvp(record.name, record.guestCode);
+    const targetKey = existing?.guestKey || guestKey;
+
+    const optimisticRecord: RsvpRecord = {
+      id: existing?.id || `rsvp_${Date.now()}`,
+      guestKey: targetKey,
+      guestCode: record.guestCode,
+      name: record.name.trim(),
+      attending: record.attending,
+      guestCount: record.attending ? record.guestCount : 0,
+      side: record.side,
+      note: record.note.trim(),
+      createdAt: new Date().toLocaleString('vi-VN'),
+    };
+
+    setRsvpList((prev) => {
+      const filtered = prev.filter((r) => r.guestKey !== targetKey && r.id !== optimisticRecord.id);
+      const next = [optimisticRecord, ...filtered];
+      try {
+        localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+
+    if (isCloudStorageConfigured()) {
+      const cloudRow = await upsertRsvpToCloud({
+        guestKey: targetKey,
+        guestCode: record.guestCode,
+        name: record.name.trim(),
+        attending: record.attending,
+        guestCount: record.attending ? record.guestCount : 0,
+        side: record.side,
+        note: record.note.trim(),
+      });
+      if (cloudRow) {
+        setRsvpList((prev) => {
+          const filtered = prev.filter((r) => r.guestKey !== cloudRow.guestKey);
+          const next = [cloudRow, ...filtered];
+          try {
+            localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(next));
+          } catch {
+            // ignore
+          }
+          return next;
+        });
+      }
+    }
+
+    return { updatedExisting: Boolean(existing) };
+  };
+
+  const deleteRsvp = (id: string, pinForCloud?: string) => {
     const next = rsvpList.filter((r) => r.id !== id);
     setRsvpList(next);
-    localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(next));
-  };
-
-  const importCustomerPayload = (
-    payload: unknown
-  ): { ok: boolean; error?: string; summary?: string } => {
-    const res = mergeCustomerPayloadIntoWeddingData(data, payload);
-    if (!res.ok) return { ok: false, error: res.error };
-    updateData(res.data);
-    return { ok: true, summary: res.summary };
+    try {
+      localStorage.setItem(STORAGE_KEY_RSVP, JSON.stringify(next));
+    } catch {
+      // ignore
+    }
+    if (isCloudStorageConfigured() && pinForCloud) {
+      deleteRsvpFromCloud(pinForCloud, id);
+    }
   };
 
   return (
@@ -260,7 +542,11 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
         data,
         wishes,
         rsvpList,
+        cloudLoaded,
+        cloudConfigExists,
+        cloudSyncMessage,
         updateData,
+        syncLocalToCloud,
         resetData,
         importDataFromJson,
         importCustomerPayload,
@@ -268,8 +554,10 @@ export const WeddingDataProvider: React.FC<{ children: React.ReactNode }> = ({ c
         exportDataAsCsv,
         addWish,
         deleteWish,
+        findExistingRsvp,
         addRsvp,
         deleteRsvp,
+        refreshRsvpAndWishes,
       }}
     >
       {children}

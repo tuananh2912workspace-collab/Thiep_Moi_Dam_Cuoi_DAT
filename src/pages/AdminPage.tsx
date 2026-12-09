@@ -20,7 +20,7 @@ import {
 import { useSearchParams } from 'react-router-dom';
 import { GuestListManager } from '../components/GuestListManager';
 import { useWeddingData } from '../context/WeddingDataContext';
-import { resolveAdminImportPayload } from '../lib/cloudSubmissionService';
+import { isCloudStorageConfigured, resolveAdminImportPayload } from '../lib/cloudSubmissionService';
 import { compressImageToWebpDataUrl } from '../lib/imageUtils';
 import { AlbumPhoto, BankGiftInfo, PartyCardData, WeddingData } from '../types/wedding';
 
@@ -39,6 +39,7 @@ const POPULAR_BANKS = [
 ];
 
 const SESSION_UNLOCK_KEY = 'thiep_cuoi_admin_unlocked_v1';
+const SESSION_PIN_KEY = 'thiep_cuoi_admin_pin_v1';
 
 const FieldLabel: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <label className="block text-xs font-semibold uppercase tracking-wider text-[#7c6a60] mb-1.5">
@@ -54,7 +55,10 @@ export const AdminPage: React.FC = () => {
     data,
     wishes,
     rsvpList,
+    cloudConfigExists,
+    cloudSyncMessage,
     updateData,
+    syncLocalToCloud,
     resetData,
     importDataFromJson,
     importCustomerPayload,
@@ -67,6 +71,9 @@ export const AdminPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const [unlocked, setUnlocked] = useState(
     () => sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1'
+  );
+  const [activePin, setActivePin] = useState(
+    () => sessionStorage.getItem(SESSION_PIN_KEY) || data.general.adminPin || '2026'
   );
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -119,7 +126,7 @@ export const AdminPage: React.FC = () => {
         return;
       }
 
-      const applied = importCustomerPayload(resolved.payload);
+      const applied = await importCustomerPayload(resolved.payload, activePin);
       if (!applied.ok) {
         setImportBanner({
           type: 'error',
@@ -155,6 +162,8 @@ export const AdminPage: React.FC = () => {
     e.preventDefault();
     if (pinInput.trim() === (data.general.adminPin || '2026')) {
       sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
+      sessionStorage.setItem(SESSION_PIN_KEY, pinInput.trim());
+      setActivePin(pinInput.trim());
       setUnlocked(true);
       setPinError('');
     } else {
@@ -164,6 +173,7 @@ export const AdminPage: React.FC = () => {
 
   const handleLock = () => {
     sessionStorage.removeItem(SESSION_UNLOCK_KEY);
+    sessionStorage.removeItem(SESSION_PIN_KEY);
     setUnlocked(false);
     setPinInput('');
   };
@@ -173,28 +183,36 @@ export const AdminPage: React.FC = () => {
     setDirty(true);
   };
 
-  const handleSave = () => {
-    updateData(draft);
+  const handleSave = async () => {
+    const res = await updateData(draft, activePin);
     setDirty(false);
-    showToast('Đã lưu thay đổi và cập nhật lên thiệp cưới!');
+    if (res.ok) {
+      showToast(
+        isCloudStorageConfigured()
+          ? 'Đã lưu thay đổi và đồng bộ lên Supabase Cloud!'
+          : 'Đã lưu thay đổi và cập nhật lên thiệp cưới!'
+      );
+    } else {
+      alert(`Đã lưu trên máy, nhưng đồng bộ Cloud gặp lỗi: ${res.error}`);
+    }
   };
 
   const handleImportJsonFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
     const text = await file.text();
-    const res = importDataFromJson(text);
+    const res = await importDataFromJson(text, activePin);
     if (res.ok) {
-      showToast('Đã Import dữ liệu thành công chỉ với 1 click!');
+      showToast('Đã Import dữ liệu thành công và đồng bộ lên Cloud!');
     } else {
       alert(res.error || 'Import thất bại');
     }
     e.target.value = '';
   };
 
-  const handleReset = () => {
+  const handleReset = async () => {
     if (window.confirm('Khôi phục toàn bộ dữ liệu về mặc định ban đầu?')) {
-      resetData();
+      await resetData(activePin);
       showToast('Đã khôi phục dữ liệu mặc định.');
     }
   };
@@ -729,6 +747,16 @@ export const AdminPage: React.FC = () => {
             </button>
 
             <a
+              href="/thong-ke"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-[#7c6a60]/35 bg-white px-3 py-2 text-xs font-medium text-[#7c6a60] hover:bg-[#f6eadd]"
+            >
+              <ExternalLink className="h-3.5 w-3.5" />
+              Thống kê RSVP
+            </a>
+
+            <a
               href="/?open=1"
               target="_blank"
               rel="noopener noreferrer"
@@ -789,6 +817,32 @@ export const AdminPage: React.FC = () => {
 
       {/* Main Form Body */}
       <main className="mx-auto max-w-6xl px-4 py-7">
+        {isCloudStorageConfigured() && !cloudConfigExists && (
+          <div className="mb-5 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-amber-300 bg-amber-50 p-4 text-xs sm:text-sm text-amber-900 shadow-sm">
+            <span>
+              <strong>Chú ý:</strong> Dữ liệu hiện tại trên máy bạn (<em>{data.couple.groomShortName} &amp; {data.couple.brideShortName}</em>) chưa được xuất bản lên Supabase Cloud — khách mở trình duyệt khác/ẩn danh sẽ vẫn thấy mẫu mặc định.
+            </span>
+            <button
+              type="button"
+              onClick={async () => {
+                const res = await syncLocalToCloud(activePin);
+                if (res.ok) {
+                  showToast('Đã đồng bộ toàn bộ dữ liệu lên Cloud — mọi khách đều thấy ngay!');
+                } else {
+                  alert(`Lỗi đồng bộ Cloud: ${res.error}`);
+                }
+              }}
+              className="shrink-0 rounded-xl bg-amber-700 px-4 py-2 text-xs font-semibold text-white shadow hover:bg-amber-800"
+            >
+              Đồng bộ lên Cloud ngay
+            </button>
+          </div>
+        )}
+        {cloudSyncMessage && (
+          <div className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2 text-xs font-medium text-emerald-800">
+            {cloudSyncMessage}
+          </div>
+        )}
         {importBanner && (
           <div
             className={`mb-5 flex items-start justify-between gap-3 rounded-2xl border p-4 text-sm shadow-sm ${
@@ -1387,7 +1441,7 @@ export const AdminPage: React.FC = () => {
                       </div>
                       <button
                         type="button"
-                        onClick={() => deleteRsvp(r.id)}
+                        onClick={() => deleteRsvp(r.id, activePin)}
                         className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -1418,7 +1472,7 @@ export const AdminPage: React.FC = () => {
                     </div>
                     <button
                       type="button"
-                      onClick={() => deleteWish(w.id)}
+                      onClick={() => deleteWish(w.id, activePin)}
                       className="rounded-lg p-2 text-rose-600 hover:bg-rose-50"
                     >
                       <Trash2 className="h-4 w-4" />

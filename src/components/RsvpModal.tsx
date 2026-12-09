@@ -1,56 +1,81 @@
 import React, { useEffect, useState } from 'react';
-import { Minus, Plus, X } from 'lucide-react';
-import { RsvpRecord } from '../types/wedding';
+import { AlertTriangle, Minus, Plus, X } from 'lucide-react';
+import { useWeddingData } from '../context/WeddingDataContext';
 
 interface RsvpModalProps {
   open: boolean;
   defaultSide: 'groom' | 'bride' | 'both';
   defaultGuestName?: string;
+  guestCode?: string;
   onClose: () => void;
-  onSubmit: (record: Omit<RsvpRecord, 'id' | 'createdAt'>) => void;
 }
 
 export const RsvpModal: React.FC<RsvpModalProps> = ({
   open,
   defaultSide,
   defaultGuestName = '',
+  guestCode,
   onClose,
-  onSubmit,
 }) => {
+  const { findExistingRsvp, addRsvp } = useWeddingData();
+
   const [name, setName] = useState(defaultGuestName);
   const [attending, setAttending] = useState<boolean>(true);
   const [guestCount, setGuestCount] = useState<number>(1);
   const [side, setSide] = useState<'groom' | 'bride' | 'both'>(defaultSide);
   const [note, setNote] = useState('');
-  const [done, setDone] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [doneState, setDoneState] = useState<{ updated: boolean } | null>(null);
+
+  const existingRecord = name.trim() ? findExistingRsvp(name, guestCode) : undefined;
 
   useEffect(() => {
+    if (!open) return;
     setSide(defaultSide);
-    if (defaultGuestName) {
-      setName(defaultGuestName);
+    setName(defaultGuestName);
+    setDoneState(null);
+
+    const existing = defaultGuestName.trim()
+      ? findExistingRsvp(defaultGuestName, guestCode)
+      : undefined;
+    if (existing) {
+      setAttending(existing.attending);
+      setGuestCount(existing.guestCount > 0 ? existing.guestCount : 1);
+      setSide(existing.side);
+      setNote(existing.note || '');
+    } else {
+      setAttending(true);
+      setGuestCount(1);
+      setNote('');
     }
-    setDone(false);
-  }, [defaultSide, defaultGuestName, open]);
+  }, [defaultSide, defaultGuestName, guestCode, open]);
 
   if (!open) return null;
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const sideLabel = (s: 'groom' | 'bride' | 'both') =>
+    s === 'groom' ? 'Nhà Trai' : s === 'bride' ? 'Nhà Gái' : 'Cả hai bên';
+
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
-    onSubmit({
-      name: name.trim(),
-      attending,
-      guestCount: attending ? guestCount : 0,
-      side,
-      note: note.trim(),
-    });
-    setDone(true);
-    setTimeout(() => {
-      setDone(false);
-      setName('');
-      setNote('');
-      onClose();
-    }, 1400);
+    if (!name.trim() || submitting) return;
+    setSubmitting(true);
+    try {
+      const res = await addRsvp({
+        name: name.trim(),
+        guestCode,
+        attending,
+        guestCount: attending ? guestCount : 0,
+        side,
+        note: note.trim(),
+      });
+      setDoneState({ updated: res.updatedExisting });
+      setTimeout(() => {
+        setDoneState(null);
+        onClose();
+      }, 1500);
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -59,7 +84,7 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
       onClick={onClose}
     >
       <div
-        className="animate-modal-in relative w-full max-w-md rounded-2xl bg-white p-6 text-left shadow-2xl"
+        className="animate-modal-in relative w-full max-w-md rounded-2xl bg-white p-6 text-left shadow-2xl max-h-[92vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between pb-3 border-b border-stone-200">
@@ -75,17 +100,43 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
           </button>
         </div>
 
-        {done ? (
+        {doneState ? (
           <div className="py-10 text-center">
             <p className="font-eb text-xl font-semibold text-emerald-700">
-              Cảm ơn bạn đã xác nhận!
+              {doneState.updated
+                ? 'Đã cập nhật lại xác nhận tham dự!'
+                : 'Cảm ơn bạn đã xác nhận!'}
             </p>
             <p className="mt-1 text-sm text-stone-500">
-              Gia đình rất hân hạnh được đón tiếp bạn.
+              {doneState.updated
+                ? 'Số lượng tham dự mới đã được ghi đè thay thế bản cũ (không bị cộng dồn).'
+                : 'Gia đình rất hân hạnh được đón tiếp bạn.'}
             </p>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">
+            {/* Duplicate Registration Warning (Anti-Stacking) */}
+            {existingRecord && (
+              <div className="rounded-xl border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 space-y-1">
+                <div className="flex items-center gap-1.5 font-semibold">
+                  <AlertTriangle className="h-4 w-4 shrink-0 text-amber-700" />
+                  <span>Bạn đã đăng ký xác nhận tham dự trước đó!</span>
+                </div>
+                <p>
+                  Thông tin đã ghi nhận:{' '}
+                  <strong>
+                    {existingRecord.attending
+                      ? `Tham dự (${existingRecord.guestCount} người)`
+                      : 'Không tham dự'}
+                  </strong>{' '}
+                  • Khách: <strong>{sideLabel(existingRecord.side)}</strong>
+                </p>
+                <p className="text-[11px] text-amber-800">
+                  Nếu muốn thay đổi số người tham dự, bạn chỉ cần sửa lại bên dưới và bấm cập nhật — hệ thống sẽ <strong>ghi đè bản cũ, không bị cộng dồn</strong>.
+                </p>
+              </div>
+            )}
+
             <div>
               <label className="block text-sm font-medium text-stone-700 mb-1">
                 Tên của bạn *
@@ -205,9 +256,18 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
 
             <button
               type="submit"
-              className="w-full rounded-full bg-[#7c6a60] py-2.5 text-sm font-semibold text-white shadow transition hover:bg-[#695950]"
+              disabled={submitting}
+              className={`w-full rounded-full py-2.5 text-sm font-semibold text-white shadow transition disabled:opacity-60 ${
+                existingRecord
+                  ? 'bg-amber-700 hover:bg-amber-800'
+                  : 'bg-[#7c6a60] hover:bg-[#695950]'
+              }`}
             >
-              Gửi xác nhận
+              {submitting
+                ? 'Đang lưu...'
+                : existingRecord
+                ? 'Cập nhật / Ghi đè xác nhận'
+                : 'Gửi xác nhận'}
             </button>
           </form>
         )}

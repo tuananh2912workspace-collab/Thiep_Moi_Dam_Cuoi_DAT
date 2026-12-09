@@ -5,7 +5,7 @@ import {
   encodeSubmissionToUrlToken,
   stripLocalDataUrlsForUrlEncoding,
 } from './importExportCodec';
-import { WeddingData } from '../types/wedding';
+import { GuestbookWish, RsvpRecord, WeddingData } from '../types/wedding';
 
 const SUPABASE_URL = (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '') || '';
 const SUPABASE_ANON_KEY = (import.meta.env.VITE_SUPABASE_ANON_KEY as string | undefined) || '';
@@ -268,4 +268,272 @@ export async function resolveAdminImportPayload(params: {
   }
 
   return { ok: false, error: 'Không có tham số import hợp lệ.' };
+}
+
+// ============================================================
+// CLOUD SYNC FOR LIVE MASTER DATA, RSVP & WISHES
+// ============================================================
+
+export async function fetchActiveConfigFromCloud(): Promise<{
+  exists: boolean;
+  payload?: Partial<WeddingData>;
+  error?: string;
+}> {
+  if (!isCloudStorageConfigured()) return { exists: false };
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/wedding_config?id=eq.active&select=payload,updated_at`,
+      {
+        headers: buildSupabaseHeaders({ Accept: 'application/json' }),
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return { exists: false, error: `HTTP ${res.status}` };
+    const rows = (await res.json()) as { payload?: Partial<WeddingData> }[];
+    if (!Array.isArray(rows) || rows.length === 0 || !rows[0]?.payload) {
+      return { exists: false };
+    }
+    return { exists: true, payload: rows[0].payload };
+  } catch {
+    return { exists: false, error: 'Network error' };
+  }
+}
+
+export async function saveActiveConfigToCloud(
+  pin: string,
+  weddingData: WeddingData
+): Promise<{ ok: boolean; error?: string; syncedData?: WeddingData }> {
+  if (!isCloudStorageConfigured()) {
+    return { ok: false, error: 'Chưa cấu hình Supabase Cloud.' };
+  }
+
+  try {
+    const cleanData: WeddingData = JSON.parse(JSON.stringify(weddingData));
+    const folder = `active-${Date.now()}`;
+
+    // Upload any remaining base64 images to Storage so wedding_config JSON stays lightweight
+    if (cleanData.couple.heroPhotoUrl.startsWith('data:')) {
+      cleanData.couple.heroPhotoUrl = await uploadDataUrlToSupabaseStorage(
+        folder,
+        'hero.webp',
+        cleanData.couple.heroPhotoUrl
+      );
+    }
+    for (let i = 0; i < cleanData.album.photos.length; i++) {
+      const p = cleanData.album.photos[i];
+      if (p.url.startsWith('data:')) {
+        p.url = await uploadDataUrlToSupabaseStorage(folder, `album-${i + 1}.webp`, p.url);
+      }
+    }
+    if (cleanData.gifts.groom.customQrUrl?.startsWith('data:')) {
+      cleanData.gifts.groom.customQrUrl = await uploadDataUrlToSupabaseStorage(
+        folder,
+        'qr-groom.webp',
+        cleanData.gifts.groom.customQrUrl
+      );
+    }
+    if (cleanData.gifts.bride.customQrUrl?.startsWith('data:')) {
+      cleanData.gifts.bride.customQrUrl = await uploadDataUrlToSupabaseStorage(
+        folder,
+        'qr-bride.webp',
+        cleanData.gifts.bride.customQrUrl
+      );
+    }
+
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/save_wedding_config`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_pin: pin, p_payload: cleanData }),
+    });
+
+    if (!res.ok) {
+      return { ok: false, error: `Lưu lên Cloud thất bại (HTTP ${res.status}).` };
+    }
+
+    const result = (await res.json()) as { ok?: boolean; error?: string };
+    if (!result?.ok) {
+      return { ok: false, error: result?.error || 'Không thể lưu cấu hình lên Cloud.' };
+    }
+
+    return { ok: true, syncedData: cleanData };
+  } catch (err) {
+    return {
+      ok: false,
+      error: err instanceof Error ? err.message : 'Lỗi kết nối khi lưu lên Cloud.',
+    };
+  }
+}
+
+export async function fetchRsvpListFromCloud(): Promise<RsvpRecord[]> {
+  if (!isCloudStorageConfigured()) return [];
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/rsvp_responses?select=*&order=updated_at.desc`,
+      {
+        headers: buildSupabaseHeaders({ Accept: 'application/json' }),
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      id: string;
+      guest_key: string;
+      guest_code?: string;
+      name: string;
+      attending: boolean;
+      guest_count: number;
+      side: 'groom' | 'bride' | 'both';
+      note?: string;
+      updated_at: string;
+    }>;
+    return rows.map((r) => ({
+      id: r.id,
+      guestKey: r.guest_key,
+      guestCode: r.guest_code || undefined,
+      name: r.name,
+      attending: r.attending,
+      guestCount: r.guest_count,
+      side: r.side,
+      note: r.note || '',
+      createdAt: new Date(r.updated_at).toLocaleString('vi-VN'),
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function upsertRsvpToCloud(
+  record: Omit<RsvpRecord, 'id' | 'createdAt'>
+): Promise<RsvpRecord | null> {
+  if (!isCloudStorageConfigured()) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/upsert_rsvp_response`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        p_guest_key: record.guestKey,
+        p_guest_code: record.guestCode || '',
+        p_name: record.name,
+        p_attending: record.attending,
+        p_guest_count: record.guestCount,
+        p_side: record.side,
+        p_note: record.note || '',
+      }),
+    });
+    if (!res.ok) return null;
+    const r = (await res.json()) as {
+      id: string;
+      guest_key: string;
+      guest_code?: string;
+      name: string;
+      attending: boolean;
+      guest_count: number;
+      side: 'groom' | 'bride' | 'both';
+      note?: string;
+      updated_at: string;
+    };
+    return {
+      id: r.id,
+      guestKey: r.guest_key,
+      guestCode: r.guest_code || undefined,
+      name: r.name,
+      attending: r.attending,
+      guestCount: r.guest_count,
+      side: r.side,
+      note: r.note || '',
+      createdAt: new Date(r.updated_at).toLocaleString('vi-VN'),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteRsvpFromCloud(pin: string, id: string): Promise<boolean> {
+  if (!isCloudStorageConfigured()) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/delete_rsvp_response`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_pin: pin, p_id: id }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+export async function fetchWishesFromCloud(): Promise<GuestbookWish[]> {
+  if (!isCloudStorageConfigured()) return [];
+  try {
+    const res = await fetch(
+      `${SUPABASE_URL}/rest/v1/guestbook_wishes?select=*&order=created_at.desc`,
+      {
+        headers: buildSupabaseHeaders({ Accept: 'application/json' }),
+        cache: 'no-store',
+      }
+    );
+    if (!res.ok) return [];
+    const rows = (await res.json()) as Array<{
+      id: string;
+      name: string;
+      message: string;
+      timestamp_label: string;
+    }>;
+    return rows.map((w) => ({
+      id: w.id,
+      name: w.name,
+      message: w.message,
+      timestamp: w.timestamp_label,
+    }));
+  } catch {
+    return [];
+  }
+}
+
+export async function insertWishToCloud(
+  name: string,
+  message: string,
+  timestampLabel: string
+): Promise<GuestbookWish | null> {
+  if (!isCloudStorageConfigured()) return null;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/guestbook_wishes`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({
+        'Content-Type': 'application/json',
+        Prefer: 'return=representation',
+      }),
+      body: JSON.stringify({ name, message, timestamp_label: timestampLabel }),
+    });
+    if (!res.ok) return null;
+    const rows = (await res.json()) as Array<{
+      id: string;
+      name: string;
+      message: string;
+      timestamp_label: string;
+    }>;
+    if (!rows[0]) return null;
+    return {
+      id: rows[0].id,
+      name: rows[0].name,
+      message: rows[0].message,
+      timestamp: rows[0].timestamp_label,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function deleteWishFromCloud(pin: string, id: string): Promise<boolean> {
+  if (!isCloudStorageConfigured()) return false;
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/delete_guestbook_wish`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_pin: pin, p_id: id }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
 }

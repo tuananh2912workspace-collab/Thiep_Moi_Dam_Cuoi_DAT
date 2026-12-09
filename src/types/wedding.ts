@@ -65,6 +65,8 @@ export interface BankGiftInfo {
 
 export interface RsvpRecord {
   id: string;
+  guestKey: string;
+  guestCode?: string;
   name: string;
   attending: boolean;
   guestCount: number;
