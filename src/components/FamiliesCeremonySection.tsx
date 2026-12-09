@@ -39,39 +39,50 @@ export const FamiliesCeremonySection: React.FC<FamiliesCeremonySectionProps> = (
             {families.sectionTitle}
           </h2>
 
-          {/* 2-column Parents Grid */}
-          <div className="mt-7 grid grid-cols-[1fr_auto_1fr] items-center gap-3 md:gap-6 text-[#918077]">
-            <div className="space-y-1 text-center">
-              <p className="font-baskerville text-xs uppercase tracking-widest">
-                {families.groomParents.title}
-              </p>
-              <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
-                {families.groomParents.father}
-              </p>
-              <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
-                {families.groomParents.mother}
-              </p>
-              <p className="font-baskerville text-[11px] md:text-xs pt-1">
-                {families.groomParents.address}
-              </p>
+          {/* 2-column Parents Grid (aligned titles row, centered names row, aligned addresses row) */}
+          <div className="mt-7 grid grid-cols-[1fr_auto_1fr] gap-x-3 gap-y-1.5 md:gap-x-6 text-center text-[#918077]">
+            {/* Row 1: Titles (Danh xưng ngang nhau) */}
+            <p className="col-start-1 row-start-1 self-center font-baskerville text-xs uppercase tracking-widest">
+              {families.groomParents.title}
+            </p>
+            <div className="col-start-2 row-start-1 row-span-3 self-center h-[68px] w-[1px] bg-[#7c6a60]/30" />
+            <p className="col-start-3 row-start-1 self-center font-baskerville text-xs uppercase tracking-widest">
+              {families.brideParents.title}
+            </p>
+
+            {/* Row 2: Parent Names (Căn giữa theo chiều dọc giữa 2 bên) */}
+            <div className="col-start-1 row-start-2 self-center space-y-1">
+              {families.groomParents.father && (
+                <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
+                  {families.groomParents.father}
+                </p>
+              )}
+              {families.groomParents.mother && (
+                <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
+                  {families.groomParents.mother}
+                </p>
+              )}
+            </div>
+            <div className="col-start-3 row-start-2 self-center space-y-1">
+              {families.brideParents.father && (
+                <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
+                  {families.brideParents.father}
+                </p>
+              )}
+              {families.brideParents.mother && (
+                <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
+                  {families.brideParents.mother}
+                </p>
+              )}
             </div>
 
-            <div className="h-[50px] w-[1px] bg-[#7c6a60]/30" />
-
-            <div className="space-y-1 text-center">
-              <p className="font-baskerville text-xs uppercase tracking-widest">
-                {families.brideParents.title}
-              </p>
-              <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
-                {families.brideParents.father}
-              </p>
-              <p className="font-baskerville text-sm md:text-base font-medium text-[#7c6a60]">
-                {families.brideParents.mother}
-              </p>
-              <p className="font-baskerville text-[11px] md:text-xs pt-1">
-                {families.brideParents.address}
-              </p>
-            </div>
+            {/* Row 3: Addresses (Quê quán & khu vực ngang nhau) */}
+            <p className="col-start-1 row-start-3 self-start font-baskerville text-[11px] md:text-xs pt-0.5 leading-relaxed">
+              {families.groomParents.address}
+            </p>
+            <p className="col-start-3 row-start-3 self-start font-baskerville text-[11px] md:text-xs pt-0.5 leading-relaxed">
+              {families.brideParents.address}
+            </p>
           </div>
 
           {/* Announcement */}
