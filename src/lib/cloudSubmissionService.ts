@@ -48,6 +48,7 @@ async function uploadDataUrlToSupabaseStorage(
     method: 'POST',
     headers: buildSupabaseHeaders({
       'Content-Type': blob.type || 'image/webp',
+      'cache-control': 'max-age=31536000',
       'x-upsert': 'true',
     }),
     body: blob,
@@ -364,41 +365,120 @@ export async function saveActiveConfigToCloud(
   }
 }
 
+interface RawCloudRsvpRow {
+  id: string;
+  guest_key: string;
+  guest_code?: string;
+  name: string;
+  attending: boolean;
+  guest_count: number;
+  side: 'groom' | 'bride' | 'both';
+  note?: string;
+  updated_at: string;
+}
+
+function mapCloudRsvpRow(r: RawCloudRsvpRow): RsvpRecord {
+  return {
+    id: r.id,
+    guestKey: r.guest_key,
+    guestCode: r.guest_code || undefined,
+    name: r.name,
+    attending: r.attending,
+    guestCount: r.guest_count,
+    side: r.side,
+    note: r.note || '',
+    createdAt: new Date(r.updated_at).toLocaleString('vi-VN'),
+  };
+}
+
 export async function fetchRsvpListFromCloud(): Promise<RsvpRecord[]> {
   if (!isCloudStorageConfigured()) return [];
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/rsvp_responses?select=*&order=updated_at.desc`,
+      `${SUPABASE_URL}/rest/v1/rsvp_responses?select=id,guest_key,guest_code,name,attending,guest_count,side,note,updated_at&order=updated_at.desc`,
       {
         headers: buildSupabaseHeaders({ Accept: 'application/json' }),
         cache: 'no-store',
       }
     );
     if (!res.ok) return [];
-    const rows = (await res.json()) as Array<{
-      id: string;
-      guest_key: string;
-      guest_code?: string;
-      name: string;
-      attending: boolean;
-      guest_count: number;
-      side: 'groom' | 'bride' | 'both';
-      note?: string;
-      updated_at: string;
-    }>;
-    return rows.map((r) => ({
-      id: r.id,
-      guestKey: r.guest_key,
-      guestCode: r.guest_code || undefined,
-      name: r.name,
-      attending: r.attending,
-      guestCount: r.guest_count,
-      side: r.side,
-      note: r.note || '',
-      createdAt: new Date(r.updated_at).toLocaleString('vi-VN'),
-    }));
+    const rows = (await res.json()) as RawCloudRsvpRow[];
+    return Array.isArray(rows) ? rows.map(mapCloudRsvpRow) : [];
   } catch {
     return [];
+  }
+}
+
+export async function fetchAdminRsvpListFromCloud(pin: string): Promise<RsvpRecord[]> {
+  if (!isCloudStorageConfigured() || !pin.trim()) return [];
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/get_rsvp_responses_admin`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({ p_pin: pin }),
+    });
+
+    if (res.status === 404) {
+      // Backwards compatibility before supabase_setup.sql migration is run
+      return await fetchRsvpListFromCloud();
+    }
+    if (!res.ok) return [];
+
+    const data = (await res.json()) as { ok?: boolean; rows?: RawCloudRsvpRow[] };
+    if (!data?.ok || !Array.isArray(data.rows)) return [];
+    return data.rows.map(mapCloudRsvpRow);
+  } catch {
+    return [];
+  }
+}
+
+export async function lookupMyRsvpFromCloud(
+  guestKey: string,
+  guestCode?: string
+): Promise<RsvpRecord | null> {
+  if (!isCloudStorageConfigured()) return null;
+  const normalizedKey = guestKey.trim().toLowerCase();
+  const normalizedCode = (guestCode || '').trim().toLowerCase();
+  if (!normalizedKey && !normalizedCode) return null;
+
+  try {
+    const res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/lookup_my_rsvp`, {
+      method: 'POST',
+      headers: buildSupabaseHeaders({ 'Content-Type': 'application/json' }),
+      body: JSON.stringify({
+        p_guest_key: normalizedKey,
+        p_guest_code: normalizedCode,
+      }),
+    });
+
+    if (res.status === 404) {
+      // Fallback before SQL migration: strictly scoped single-row query
+      const orParts: string[] = [];
+      if (normalizedKey) orParts.push(`guest_key.eq.${normalizedKey}`);
+      if (normalizedCode) orParts.push(`guest_code.eq.${normalizedCode}`);
+      if (orParts.length === 0) return null;
+      const legacyRes = await fetch(
+        `${SUPABASE_URL}/rest/v1/rsvp_responses?or=(${encodeURIComponent(
+          orParts.join(',')
+        )})&order=updated_at.desc&limit=1`,
+        {
+          headers: buildSupabaseHeaders({ Accept: 'application/json' }),
+          cache: 'no-store',
+        }
+      );
+      if (!legacyRes.ok) return null;
+      const rows = (await legacyRes.json()) as RawCloudRsvpRow[];
+      return rows[0] ? mapCloudRsvpRow(rows[0]) : null;
+    }
+
+    if (!res.ok) return null;
+    const data = (await res.json()) as RawCloudRsvpRow[] | RawCloudRsvpRow | null;
+    if (Array.isArray(data)) {
+      return data[0] ? mapCloudRsvpRow(data[0]) : null;
+    }
+    return data && data.id ? mapCloudRsvpRow(data) : null;
+  } catch {
+    return null;
   }
 }
 
@@ -462,11 +542,11 @@ export async function deleteRsvpFromCloud(pin: string, id: string): Promise<bool
   }
 }
 
-export async function fetchWishesFromCloud(): Promise<GuestbookWish[]> {
+export async function fetchWishesFromCloud(limit = 50): Promise<GuestbookWish[]> {
   if (!isCloudStorageConfigured()) return [];
   try {
     const res = await fetch(
-      `${SUPABASE_URL}/rest/v1/guestbook_wishes?select=*&order=created_at.desc`,
+      `${SUPABASE_URL}/rest/v1/guestbook_wishes?select=id,name,message,timestamp_label&order=created_at.desc&limit=${limit}`,
       {
         headers: buildSupabaseHeaders({ Accept: 'application/json' }),
         cache: 'no-store',

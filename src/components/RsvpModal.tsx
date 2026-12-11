@@ -17,7 +17,7 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
   guestCode,
   onClose,
 }) => {
-  const { findExistingRsvp, addRsvp } = useWeddingData();
+  const { findExistingRsvp, syncGuestRsvpFromCloud, addRsvp } = useWeddingData();
 
   const [name, setName] = useState(defaultGuestName);
   const [attending, setAttending] = useState<boolean>(true);
@@ -35,20 +35,47 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
     setName(defaultGuestName);
     setDoneState(null);
 
+    const applyExisting = (rec: ReturnType<typeof findExistingRsvp>) => {
+      if (rec) {
+        setAttending(rec.attending);
+        setGuestCount(rec.guestCount > 0 ? rec.guestCount : 1);
+        setSide(rec.side);
+        setNote(rec.note || '');
+      } else {
+        setAttending(true);
+        setGuestCount(1);
+        setNote('');
+      }
+    };
+
     const existing = defaultGuestName.trim()
       ? findExistingRsvp(defaultGuestName, guestCode)
       : undefined;
-    if (existing) {
-      setAttending(existing.attending);
-      setGuestCount(existing.guestCount > 0 ? existing.guestCount : 1);
-      setSide(existing.side);
-      setNote(existing.note || '');
-    } else {
-      setAttending(true);
-      setGuestCount(1);
-      setNote('');
+    applyExisting(existing);
+
+    let cancelled = false;
+    if (defaultGuestName.trim() || guestCode?.trim()) {
+      syncGuestRsvpFromCloud(defaultGuestName, guestCode).then((cloudRec) => {
+        if (!cancelled && cloudRec) {
+          applyExisting(cloudRec);
+        }
+      });
     }
+    return () => {
+      cancelled = true;
+    };
   }, [defaultSide, defaultGuestName, guestCode, open]);
+
+  // Debounced single-row lookup when a guest manually types a different name on public invite
+  useEffect(() => {
+    if (!open) return;
+    const trimmed = name.trim();
+    if (trimmed.length < 2 || trimmed === defaultGuestName.trim()) return;
+    const timer = setTimeout(() => {
+      syncGuestRsvpFromCloud(trimmed, guestCode);
+    }, 500);
+    return () => clearTimeout(timer);
+  }, [name, guestCode, open, defaultGuestName]);
 
   if (!open) return null;
 
@@ -72,7 +99,7 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
       setTimeout(() => {
         setDoneState(null);
         onClose();
-      }, 1500);
+      }, 3500);
     } finally {
       setSubmitting(false);
     }
@@ -101,17 +128,29 @@ export const RsvpModal: React.FC<RsvpModalProps> = ({
         </div>
 
         {doneState ? (
-          <div className="py-10 text-center">
-            <p className="font-eb text-xl font-semibold text-emerald-700">
-              {doneState.updated
-                ? 'Đã cập nhật lại xác nhận tham dự!'
-                : 'Cảm ơn bạn đã xác nhận!'}
-            </p>
-            <p className="mt-1 text-sm text-stone-500">
-              {doneState.updated
-                ? 'Số lượng tham dự mới đã được ghi đè thay thế bản cũ (không bị cộng dồn).'
-                : 'Gia đình rất hân hạnh được đón tiếp bạn.'}
-            </p>
+          <div className="py-10 text-center space-y-4">
+            <div>
+              <p className="font-eb text-xl font-semibold text-emerald-700">
+                {doneState.updated
+                  ? 'Đã cập nhật lại xác nhận tham dự!'
+                  : 'Cảm ơn bạn đã xác nhận!'}
+              </p>
+              <p className="mt-1 text-sm text-stone-500">
+                {doneState.updated
+                  ? 'Số lượng tham dự mới đã được ghi đè thay thế bản cũ (không bị cộng dồn).'
+                  : 'Gia đình rất hân hạnh được đón tiếp bạn.'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                setDoneState(null);
+                onClose();
+              }}
+              className="rounded-full border border-stone-300 px-5 py-1.5 text-xs font-medium text-stone-600 hover:bg-stone-50"
+            >
+              Đóng
+            </button>
           </div>
         ) : (
           <form onSubmit={handleSubmit} className="mt-4 space-y-4">

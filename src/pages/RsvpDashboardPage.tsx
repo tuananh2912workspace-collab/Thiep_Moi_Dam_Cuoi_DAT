@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import {
   CheckCircle2,
   Download,
@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import { buildRsvpGuestKey, useWeddingData } from '../context/WeddingDataContext';
 
+const SESSION_UNLOCK_KEY = 'thiep_cuoi_admin_unlocked_v1';
 const SESSION_PIN_KEY = 'thiep_cuoi_admin_pin_v1';
 
 export const RsvpDashboardPage: React.FC = () => {
@@ -19,8 +20,8 @@ export const RsvpDashboardPage: React.FC = () => {
   const [savedPin, setSavedPin] = useState(() => sessionStorage.getItem(SESSION_PIN_KEY) || '');
   const [unlocked, setUnlocked] = useState(
     () =>
-      Boolean(sessionStorage.getItem(SESSION_PIN_KEY)) &&
-      sessionStorage.getItem(SESSION_PIN_KEY) === (data.general.adminPin || '2026')
+      (sessionStorage.getItem(SESSION_UNLOCK_KEY) === '1' || Boolean(sessionStorage.getItem(SESSION_PIN_KEY))) &&
+      (sessionStorage.getItem(SESSION_PIN_KEY) || '') === (data.general.adminPin || '2026')
   );
   const [pinInput, setPinInput] = useState('');
   const [pinError, setPinError] = useState('');
@@ -31,10 +32,17 @@ export const RsvpDashboardPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [refreshing, setRefreshing] = useState(false);
 
+  useEffect(() => {
+    if (unlocked && savedPin) {
+      refreshRsvpAndWishes(savedPin);
+    }
+  }, [unlocked, savedPin]);
+
   const handleUnlock = (e: React.FormEvent) => {
     e.preventDefault();
     const expected = data.general.adminPin || '2026';
     if (pinInput.trim() === expected) {
+      sessionStorage.setItem(SESSION_UNLOCK_KEY, '1');
       sessionStorage.setItem(SESSION_PIN_KEY, pinInput.trim());
       setSavedPin(pinInput.trim());
       setUnlocked(true);
@@ -215,7 +223,7 @@ export const RsvpDashboardPage: React.FC = () => {
               type="button"
               onClick={async () => {
                 setRefreshing(true);
-                await refreshRsvpAndWishes();
+                await refreshRsvpAndWishes(savedPin);
                 setRefreshing(false);
               }}
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#7c6a60]/35 bg-white px-3.5 py-2 text-xs font-medium text-[#7c6a60] hover:bg-[#f6eadd]"

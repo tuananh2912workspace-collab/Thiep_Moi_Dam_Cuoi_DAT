@@ -67,6 +67,7 @@ export const AdminPage: React.FC = () => {
     deleteWish,
     clearAllWishes,
     deleteRsvp,
+    refreshRsvpAndWishes,
   } = useWeddingData();
 
   const [searchParams, setSearchParams] = useSearchParams();
@@ -102,6 +103,12 @@ export const AdminPage: React.FC = () => {
     setDraft(JSON.parse(JSON.stringify(data)));
     setDirty(false);
   }, [data]);
+
+  useEffect(() => {
+    if (unlocked && activePin) {
+      refreshRsvpAndWishes(activePin);
+    }
+  }, [unlocked, activePin]);
 
   useEffect(() => {
     if (!unlocked || !hasPendingImport) return;
@@ -843,7 +850,7 @@ export const AdminPage: React.FC = () => {
             </a>
 
             <a
-              href="/?open=1"
+              href="/?open=1&fresh=1"
               target="_blank"
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 rounded-xl border border-[#7c6a60]/35 bg-white px-3 py-2 text-xs font-medium text-[#7c6a60] hover:bg-[#f6eadd]"

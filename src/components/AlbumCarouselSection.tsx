@@ -91,7 +91,12 @@ export const AlbumCarouselSection: React.FC<AlbumCarouselSectionProps> = ({ titl
                 zIndex,
               }}
             >
-              <img src={photo.url} alt={photo.caption} className="h-full w-full object-cover" />
+              <img
+                src={photo.url}
+                alt={photo.caption}
+                decoding="async"
+                className="h-full w-full object-cover"
+              />
             </button>
           );
         })}
@@ -199,7 +204,13 @@ export const AlbumCarouselSection: React.FC<AlbumCarouselSectionProps> = ({ titl
                   idx === activeIndex ? 'ring-2 ring-[#7c6a60] scale-105' : 'opacity-55 hover:opacity-90'
                 }`}
               >
-                <img src={photo.url} alt="" className="h-full w-full object-cover" />
+                <img
+                  src={photo.url}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  className="h-full w-full object-cover"
+                />
               </button>
             ))}
           </div>

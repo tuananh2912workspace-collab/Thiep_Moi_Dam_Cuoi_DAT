@@ -108,14 +108,69 @@ create table if not exists public.rsvp_responses (
 );
 
 alter table public.rsvp_responses enable row level security;
-grant select on table public.rsvp_responses to anon;
 
+-- BẢO MẬT RSVP: Thu hồi quyền đọc trực tiếp toàn bảng từ anon (tránh lộ danh sách qua API/DevTools)
+revoke select on table public.rsvp_responses from anon;
 drop policy if exists "Allow public read rsvp" on public.rsvp_responses;
-create policy "Allow public read rsvp"
-  on public.rsvp_responses
-  for select
-  to anon
-  using (true);
+
+-- Cho phép khách tra cứu DUY NHẤT bản ghi của chính mình theo guest_key hoặc guest_code (tối đa 1 dòng)
+create or replace function public.lookup_my_rsvp(
+  p_guest_key text default '',
+  p_guest_code text default ''
+)
+returns setof public.rsvp_responses
+language plpgsql
+security definer
+as $$
+declare
+  v_key text := lower(trim(coalesce(p_guest_key, '')));
+  v_code text := lower(trim(coalesce(p_guest_code, '')));
+begin
+  if v_key = '' and v_code = '' then
+    return;
+  end if;
+
+  return query
+  select r.*
+  from public.rsvp_responses r
+  where (v_code <> '' and lower(coalesce(r.guest_code, '')) = v_code)
+     or (v_key <> '' and lower(r.guest_key) = v_key)
+  order by r.updated_at desc
+  limit 1;
+end;
+$$;
+
+grant execute on function public.lookup_my_rsvp(text, text) to anon;
+
+-- Chỉ Admin/Chủ tiệc nhập đúng mã PIN mới đọc được toàn bộ danh sách RSVP
+create or replace function public.get_rsvp_responses_admin(p_pin text)
+returns jsonb
+language plpgsql
+security definer
+as $$
+declare
+  v_current_pin text;
+  v_rows jsonb;
+begin
+  select coalesce(payload->'general'->>'adminPin', '2026')
+  into v_current_pin
+  from public.wedding_config
+  where id = 'active'
+  limit 1;
+
+  if trim(coalesce(p_pin, '')) <> trim(coalesce(v_current_pin, '2026')) then
+    return jsonb_build_object('ok', false, 'error', 'Mã PIN không chính xác.');
+  end if;
+
+  select coalesce(jsonb_agg(r order by r.updated_at desc), '[]'::jsonb)
+  into v_rows
+  from public.rsvp_responses r;
+
+  return jsonb_build_object('ok', true, 'rows', v_rows);
+end;
+$$;
+
+grant execute on function public.get_rsvp_responses_admin(text) to anon;
 
 create or replace function public.upsert_rsvp_response(
   p_guest_key text,
